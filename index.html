@@ -1,0 +1,2113 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ห้องปฏิบัติการไทเทรทกรด-เบส 3D | 3D Acid-Base Titration Lab</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Prompt & JetBrains Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Three.js & OrbitControls -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            font-family: 'Prompt', sans-serif;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #0f172a;
+            color: #f8fafc;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+        .font-mono-num { font-family: 'JetBrains Mono', monospace; }
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 0;
+        }
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.84);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.42);
+        }
+        .glass-btn {
+            background: rgba(30, 41, 59, 0.88);
+            border: 1px solid rgba(148, 163, 184, 0.25);
+            transition: all 0.16s ease;
+        }
+        .glass-btn:hover:not(:disabled) {
+            background: rgba(51, 65, 85, 0.96);
+            border-color: rgba(56, 189, 248, 0.65);
+            transform: translateY(-1px);
+        }
+        .glass-btn:active:not(:disabled) { transform: translateY(0px); }
+        .glass-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+        ::-webkit-scrollbar { width: 5px; height: 5px; }
+        ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.4); }
+        ::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.6); border-radius: 3px; }
+        .cursor-grab { cursor: grab !important; }
+        .cursor-grabbing { cursor: grabbing !important; }
+        .panel-collapsed { transform: translateX(-115%); opacity: 0; pointer-events: none; }
+    </style>
+</head>
+<body>
+    <!-- 3D Scene Container -->
+    <div id="canvas-container"></div>
+
+    <!-- Rich Real-time 3D Hover Tooltip -->
+    <div id="hover-tooltip" class="fixed pointer-events-none z-40 hidden max-w-xs px-3.5 py-2.5 rounded-xl glass-panel border border-sky-400/60 shadow-2xl">
+        <div class="flex items-center gap-2 mb-0.5">
+            <span id="tt-dot" class="w-2.5 h-2.5 rounded-full bg-sky-400 shrink-0"></span>
+            <div id="tt-title" class="text-xs font-bold text-white leading-tight">อุปกรณ์</div>
+        </div>
+        <div id="tt-badge" class="text-[11px] font-medium text-sky-300 mt-0.5"></div>
+        <div id="tt-detail" class="text-[11px] text-slate-300 mt-0.5 leading-snug"></div>
+        <div id="tt-hint" class="text-[10px] text-emerald-300/90 mt-1 pt-1 border-t border-slate-700/80">คลิกซ้ายค้างเพื่อหยิบยก</div>
+    </div>
+
+    <!-- Active Drop-Zone Action Prompt -->
+    <div id="zone-prompt" class="fixed bottom-20 left-1/2 -translate-x-1/2 z-30 hidden pointer-events-none">
+        <div class="px-4 py-2 rounded-2xl bg-emerald-600/95 border border-emerald-300/70 text-white text-xs sm:text-sm font-semibold shadow-2xl flex items-center gap-2 animate-bounce">
+            <span class="w-2.5 h-2.5 rounded-full bg-white"></span>
+            <span id="zone-prompt-text">ปล่อยเมาส์เพื่อเทสาร</span>
+        </div>
+    </div>
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed top-28 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 pointer-events-none w-11/12 max-w-md items-center"></div>
+
+    <!-- TOP HEADER & MISSION BANNER -->
+    <header class="fixed top-0 left-0 right-0 z-20 p-2 sm:p-3 pointer-events-none">
+        <div class="max-w-7xl mx-auto flex flex-col gap-2">
+            <!-- Row 1: Brand, Camera Views, Tools -->
+            <div class="flex flex-wrap items-center justify-between gap-2 pointer-events-auto">
+                <div class="glass-panel rounded-xl px-3 py-1.5 flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-sky-400 to-indigo-600 flex items-center justify-center shadow-inner shrink-0">
+                        <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <h1 class="text-xs sm:text-sm font-bold text-white leading-tight">ห้องแล็บไทเทรทกรด-เบส 3D</h1>
+                        <div id="rxn-equation" class="text-[11px] font-mono-num text-emerald-300">CH₃COOH + NaOH → CH₃COONa + H₂O</div>
+                    </div>
+                </div>
+
+                <!-- Camera Shortcuts -->
+                <div class="glass-panel rounded-xl p-1 flex items-center gap-1 overflow-x-auto max-w-full">
+                    <button data-cam="overview" class="cam-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-sky-500/30 text-sky-200 border border-sky-400/50 whitespace-nowrap">มุมรวม</button>
+                    <button data-cam="stock" class="cam-btn px-2.5 py-1 rounded-lg text-xs font-medium text-slate-300 hover:bg-slate-700/70 whitespace-nowrap">ขวดสาร/บีกเกอร์</button>
+                    <button data-cam="pipette" class="cam-btn px-2.5 py-1 rounded-lg text-xs font-medium text-slate-300 hover:bg-slate-700/70 whitespace-nowrap">ปิเปตต์/อินดิเคเตอร์</button>
+                    <button data-cam="titration" class="cam-btn px-2.5 py-1 rounded-lg text-xs font-medium text-slate-300 hover:bg-slate-700/70 whitespace-nowrap">ไทเทรท</button>
+                    <button id="btn-reset-table" class="px-2.5 py-1 rounded-lg text-xs font-medium text-amber-300 hover:bg-slate-700/70 whitespace-nowrap border-l border-slate-700 ml-0.5">🔄 จัดโต๊ะใหม่</button>
+                </div>
+
+                <!-- Right Tool Buttons -->
+                <div class="flex items-center gap-1.5">
+                    <button id="btn-toggle-curve" class="glass-btn rounded-xl px-2.5 py-1.5 text-xs font-medium text-emerald-300 flex items-center gap-1">
+                        <span>📈</span><span class="hidden sm:inline">กราฟ pH</span>
+                    </button>
+                    <button id="btn-toggle-notebook" class="glass-btn rounded-xl px-2.5 py-1.5 text-xs font-medium text-amber-300 flex items-center gap-1">
+                        <span>📒</span><span class="hidden sm:inline">สมุดบันทึก</span>
+                    </button>
+                    <button id="btn-open-calc" class="bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white rounded-xl px-3 py-1.5 text-xs font-semibold shadow-lg transition">
+                        🧮 คำนวณผล
+                    </button>
+                </div>
+            </div>
+
+            <!-- Row 2: Mission Banner -->
+            <div class="glass-panel rounded-xl px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 pointer-events-auto">
+                <div class="flex items-center gap-2 text-xs">
+                    <span class="px-2 py-0.5 rounded-md bg-sky-500/25 border border-sky-400/40 text-sky-300 font-semibold shrink-0">ขั้นตอน</span>
+                    <span id="mission-text" class="text-slate-100 font-medium">หยิบ <b>ขวดสารละลายเบส</b> เทลง <b>บีกเกอร์เบส</b> จากนั้นเทจากบีกเกอร์เติม <b>บิวเรตต์</b></span>
+                </div>
+                <div class="text-[11px] text-slate-400 hidden md:block">
+                    ชี้เมาส์ที่ขวดดูชื่อสาร • คลิกซ้ายค้างหยิบยก • Q/E หรือสกรอลล์ปรับความสูง
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- LEFT COLLAPSIBLE CONTROL PANEL -->
+    <button id="btn-toggle-left" class="fixed left-2 top-28 z-30 glass-btn rounded-lg px-2.5 py-1 text-[11px] text-sky-300 font-medium">
+        ◀ ซ่อนแผงซ้าย
+    </button>
+    <aside id="left-sidebar" class="fixed left-2 sm:left-3 top-36 z-20 flex flex-col gap-2 w-60 sm:w-64 max-h-[calc(100vh-11.5rem)] overflow-y-auto pointer-events-auto transition-all duration-300 pr-0.5">
+        <!-- Chemical Selection -->
+        <div class="glass-panel rounded-xl p-2.5 space-y-2 text-xs">
+            <div class="flex items-center justify-between">
+                <span class="text-[11px] font-bold text-sky-300">🧪 เลือกสารละลาย</span>
+                <button id="btn-new-unknown" class="px-2 py-0.5 rounded-md bg-indigo-600/85 hover:bg-indigo-500 text-white text-[10px] font-medium transition">🎲 สุ่มโจทย์กรด</button>
+            </div>
+
+            <!-- Base Selector -->
+            <div>
+                <label class="block text-[10px] text-slate-400 mb-0.5">สารละลายมาตรฐานเบส (Titrant)</label>
+                <select id="base-type-select" class="w-full bg-slate-900/90 text-sky-200 border border-slate-600 rounded-lg px-2 py-1 text-[11px] outline-none cursor-pointer">
+                    <option value="NaOH">โซเดียมไฮดรอกไซด์ (NaOH)</option>
+                    <option value="KOH">โพแทสเซียมไฮดรอกไซด์ (KOH)</option>
+                    <option value="Ba(OH)2">แบเรียมไฮดรอกไซด์ (Ba(OH)₂)</option>
+                    <option value="NH3">แอมโมเนีย (NH₃ • เบสอ่อน)</option>
+                </select>
+            </div>
+
+            <!-- Base Concentration -->
+            <div class="flex items-center justify-between gap-1.5">
+                <span class="text-[10px] text-slate-400">ความเข้มข้นเบส:</span>
+                <div class="flex gap-1">
+                    <button data-conc="0.05" class="conc-btn px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-mono-num text-[10px] border border-slate-600">0.05M</button>
+                    <button data-conc="0.10" class="conc-btn px-1.5 py-0.5 rounded bg-sky-500 text-white font-mono-num text-[10px] font-bold border border-sky-400">0.10M</button>
+                    <button data-conc="0.20" class="conc-btn px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-mono-num text-[10px] border border-slate-600">0.20M</button>
+                </div>
+            </div>
+
+            <!-- Acid Selector -->
+            <div>
+                <label class="block text-[10px] text-slate-400 mb-0.5">กรดตัวอย่างไม่ทราบความเข้มข้น (Analyte)</label>
+                <select id="acid-type-select" class="w-full bg-slate-900/90 text-amber-200 border border-slate-600 rounded-lg px-2 py-1 text-[11px] outline-none cursor-pointer">
+                    <option value="CH3COOH">น้ำส้มสายชู / กรดแอซิติก (CH₃COOH)</option>
+                    <option value="HCl">กรดไฮโดรคลอริก (HCl)</option>
+                    <option value="H2SO4">กรดซัลฟิวริก (H₂SO₄ • ไดโปรติก)</option>
+                    <option value="HNO3">กรดไนตริก (HNO₃)</option>
+                    <option value="HCOOH">กรดฟอร์มิก (HCOOH • กรดอ่อน)</option>
+                    <option value="H2C2O4">กรดออกซาลิก (H₂C₂O₄ • ไดโปรติกอ่อน)</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- Quick Action Shortcuts -->
+        <div class="glass-panel rounded-xl p-2.5 space-y-1.5 text-[11px]">
+            <div class="font-bold text-teal-300 flex items-center justify-between">
+                <span>⚡ ปุ่มลัดช่วยทำแล็บ</span>
+                <button id="btn-empty-beakers" class="text-[10px] text-rose-300 hover:text-rose-200 underline">เททิ้งบีกเกอร์</button>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5">
+                <button id="qa-pour-base" class="glass-btn rounded-lg px-2 py-1 text-left text-sky-200">1. เทเบสลงบีกเกอร์</button>
+                <button id="qa-fill-burette" class="glass-btn rounded-lg px-2 py-1 text-left text-sky-200">2. เติมบิวเรตต์</button>
+                <button id="qa-pour-acid" class="glass-btn rounded-lg px-2 py-1 text-left text-amber-200">3. เทกรดลงบีกเกอร์</button>
+                <button id="qa-pipette-acid" class="glass-btn rounded-lg px-2 py-1 text-left text-amber-200">4. ปิเปตต์ลงชมพู่</button>
+                <button id="qa-add-ind" class="glass-btn rounded-lg px-2 py-1 text-left text-pink-200">5. หยดฟีนอล์ฟทาลีน</button>
+                <button id="qa-place-flask" class="glass-btn rounded-lg px-2 py-1 text-left text-emerald-200">6. วางขวดใต้ก๊อก</button>
+            </div>
+        </div>
+
+        <!-- Live Readings & Held Info -->
+        <div class="glass-panel rounded-xl p-2.5 text-[11px] space-y-1">
+            <div class="flex items-center justify-between pb-1 border-b border-slate-700/70">
+                <span id="held-item-name" class="font-semibold text-sky-300 truncate">มือว่าง (คลิกค้างเพื่อหยิบ)</span>
+                <span id="held-height-badge" class="hidden font-mono-num text-[10px] px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 shrink-0">1.2m</span>
+            </div>
+            <div class="flex justify-between"><span class="text-slate-400">บีกเกอร์เบส / กรด:</span><span id="stat-beakers" class="font-mono-num text-slate-200">0 / 0 mL</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">กรดในขวดชมพู่:</span><span id="stat-flask-acid" class="font-mono-num font-semibold text-amber-300">0.00 mL</span></div>
+            <div class="flex justify-between"><span class="text-slate-400">อินดิเคเตอร์:</span><span id="stat-indicator" class="font-medium text-pink-300">ไม่มี</span></div>
+            <div class="flex justify-between pt-1 border-t border-slate-700/70"><span class="text-slate-400">เบสที่หยดรอบนี้:</span><span id="stat-vol-added" class="font-mono-num font-bold text-sky-300">0.00 mL</span></div>
+        </div>
+
+        <!-- Meniscus Viewer -->
+        <div class="glass-panel rounded-xl p-2">
+            <div class="flex items-center justify-between mb-1">
+                <span class="text-[11px] font-semibold text-sky-200">🔍 ซูมระดับท้องน้ำบิวเรตต์</span>
+                <span id="meniscus-reading" class="font-mono-num text-xs font-bold text-emerald-300">-- mL</span>
+            </div>
+            <div class="rounded-lg overflow-hidden border border-slate-600/80 bg-slate-900">
+                <canvas id="meniscus-canvas" width="220" height="96" class="w-full h-24 block"></canvas>
+            </div>
+        </div>
+    </aside>
+
+    <!-- RIGHT FLOATING PANELS (Curve & Notebook) -->
+    <aside class="fixed right-2 sm:right-3 top-28 z-20 flex flex-col gap-2 w-72 sm:w-80 pointer-events-none max-h-[calc(100vh-11rem)] overflow-y-auto">
+        <!-- Titration Curve -->
+        <div id="curve-panel" class="glass-panel rounded-xl p-3 pointer-events-auto hidden">
+            <div class="flex items-center justify-between mb-2">
+                <div class="flex items-center gap-2">
+                    <span class="text-xs font-bold text-emerald-300">กราฟไทเทรท (pH vs mL)</span>
+                    <span id="live-ph-badge" class="font-mono-num text-[11px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-200 border border-emerald-500/40">pH: --</span>
+                </div>
+                <button id="btn-close-curve" class="text-slate-400 hover:text-white text-xs">✕</button>
+            </div>
+            <canvas id="curve-canvas" width="290" height="175" class="w-full h-44 rounded-lg bg-slate-950/90 border border-slate-700"></canvas>
+        </div>
+
+        <!-- Lab Notebook -->
+        <div id="notebook-panel" class="glass-panel rounded-xl p-3 pointer-events-auto hidden">
+            <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-bold text-amber-300">สมุดบันทึกผลการทดลอง</span>
+                <button id="btn-close-notebook" class="text-slate-400 hover:text-white text-xs">✕</button>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-[11px] text-left border-collapse">
+                    <thead>
+                        <tr class="border-b border-slate-700 text-slate-400">
+                            <th class="py-1 px-1">ครั้งที่</th>
+                            <th class="py-1 px-1 text-right">เริ่มต้น</th>
+                            <th class="py-1 px-1 text-right">สุดท้าย</th>
+                            <th class="py-1 px-1 text-right text-sky-300">ที่ใช้ (mL)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="notebook-tbody" class="font-mono-num text-slate-200">
+                        <tr><td colspan="4" class="py-3 text-center text-slate-500 font-sans">ยังไม่มีข้อมูลบันทึก</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="mt-2 pt-2 border-t border-slate-700 flex items-center justify-between text-xs">
+                <span class="text-slate-300">ปริมาตรเฉลี่ย (V<sub>b</sub>):</span>
+                <span id="notebook-avg" class="font-mono-num font-bold text-amber-300">-- mL</span>
+            </div>
+            <div class="mt-2 grid grid-cols-2 gap-1.5">
+                <button id="btn-record-trial" class="px-2 py-1.5 rounded-lg bg-amber-600/85 hover:bg-amber-500 text-white text-[11px] font-medium transition">+ บันทึกผลรอบนี้</button>
+                <button id="btn-rinse-flask" class="px-2 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 text-[11px] font-medium transition">ล้างขวดชมพู่ (ทำซ้ำ)</button>
+            </div>
+        </div>
+    </aside>
+
+    <!-- BOTTOM QUICK CONTROLS BAR -->
+    <footer class="fixed bottom-2 sm:bottom-3 left-1/2 -translate-x-1/2 z-20 w-[96%] max-w-4xl pointer-events-none">
+        <div class="glass-panel rounded-2xl px-3 py-2 pointer-events-auto flex flex-wrap items-center justify-center gap-2 text-xs">
+            <!-- Pipette Volume Toggle -->
+            <div class="flex items-center gap-1 bg-slate-900/80 border border-slate-700 rounded-xl p-0.5">
+                <span class="text-[10px] text-slate-400 px-1.5">ปิเปตต์:</span>
+                <button id="btn-pip-10" class="px-2 py-1 rounded-lg bg-sky-500 text-white font-mono-num text-[11px] font-semibold">10 mL</button>
+                <button id="btn-pip-25" class="px-2 py-1 rounded-lg text-slate-300 hover:bg-slate-800 font-mono-num text-[11px]">25 mL</button>
+            </div>
+
+            <div class="h-5 w-px bg-slate-700 hidden sm:block"></div>
+
+            <!-- Burette Stopcock Controls -->
+            <button id="btn-stop-off" class="px-2.5 py-1.5 rounded-xl font-bold bg-rose-600 text-white transition">⏹ ปิดก๊อก</button>
+            <button id="btn-drop-one" class="glass-btn px-2.5 py-1.5 rounded-xl font-semibold text-sky-300">💧 หยด (+0.05)</button>
+            <button id="btn-stop-slow" class="glass-btn px-2.5 py-1.5 rounded-xl font-semibold text-amber-300">⏬ ไหลช้า</button>
+            <button id="btn-stop-fast" class="glass-btn px-2.5 py-1.5 rounded-xl font-semibold text-emerald-300">⏩ ไหลเร็ว</button>
+            <button id="btn-swirl" class="glass-btn px-2.5 py-1.5 rounded-xl font-medium text-indigo-300">🌀 เขย่าขวด</button>
+        </div>
+    </footer>
+
+    <!-- CONCENTRATION CALCULATOR MODAL -->
+    <div id="calc-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/75 backdrop-blur-sm p-3">
+        <div class="glass-panel rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-4 sm:p-6 border border-sky-500/30">
+            <div class="flex items-center justify-between border-b border-slate-700 pb-3 mb-4">
+                <div>
+                    <h2 class="text-base sm:text-lg font-bold text-white">คำนวณหาความเข้มข้นของสารละลายกรดตัวอย่าง</h2>
+                    <p id="calc-stoich-note" class="text-xs text-emerald-300 mt-0.5">สมการ: CH₃COOH + NaOH → CH₃COONa + H₂O (n_a = 1, n_b = 1)</p>
+                </div>
+                <button id="btn-close-calc" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center">✕</button>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-4 text-xs">
+                <div class="bg-slate-900/80 rounded-xl p-2.5 border border-slate-700/80">
+                    <div class="text-slate-400">กรดตัวอย่าง</div>
+                    <div id="calc-acid-name" class="font-bold text-amber-300 mt-0.5">CH₃COOH</div>
+                </div>
+                <div class="bg-slate-900/80 rounded-xl p-2.5 border border-slate-700/80">
+                    <div class="text-slate-400">ความเข้มข้นเบส (C<sub>b</sub>)</div>
+                    <div id="calc-cb" class="font-mono-num font-bold text-teal-300 mt-0.5">0.1000 M</div>
+                </div>
+                <div class="bg-slate-900/80 rounded-xl p-2.5 border border-slate-700/80">
+                    <div class="text-slate-400">ปริมาตรกรด (V<sub>a</sub>)</div>
+                    <div id="calc-va" class="font-mono-num font-bold text-sky-300 mt-0.5">10.00 mL</div>
+                </div>
+                <div class="bg-slate-900/80 rounded-xl p-2.5 border border-slate-700/80">
+                    <div class="text-slate-400">ปริมาตรเบส (V<sub>b</sub>)</div>
+                    <div id="calc-vb" class="font-mono-num font-bold text-pink-300 mt-0.5">0.00 mL</div>
+                </div>
+            </div>
+
+            <div class="space-y-3 mb-4">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-xs text-slate-300 mb-1">ความเข้มข้นโมลาร์ (M)</label>
+                        <input id="input-molar" type="number" step="0.0001" placeholder="เช่น 0.1450" class="w-full bg-slate-900 border border-slate-600 focus:border-sky-400 rounded-xl px-3 py-2 text-sm font-mono-num text-white outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-300 mb-1">ร้อยละโดยมวล/ปริมาตร (% w/v)</label>
+                        <input id="input-wv" type="number" step="0.001" placeholder="เช่น 0.871" class="w-full bg-slate-900 border border-slate-600 focus:border-sky-400 rounded-xl px-3 py-2 text-sm font-mono-num text-white outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-slate-300 mb-1">ร้อยละโดยมวล (% w/w)</label>
+                        <input id="input-ww" type="number" step="0.001" placeholder="เช่น 0.862" class="w-full bg-slate-900 border border-slate-600 focus:border-sky-400 rounded-xl px-3 py-2 text-sm font-mono-num text-white outline-none">
+                    </div>
+                </div>
+                <div class="text-[11px] text-slate-400 bg-slate-900/60 rounded-lg px-3 py-2 border border-slate-800">
+                    ข้อมูลอ้างอิง: <span id="calc-ref-info">MW = 60.05 g/mol, ความหนาแน่น (ρ) = 1.01 g/mL • สูตร n<sub>a</sub>C<sub>a</sub>V<sub>a</sub> = n<sub>b</sub>C<sub>b</sub>V<sub>b</sub></span>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap gap-2 mb-4">
+                <button id="btn-check-answer" class="flex-1 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white font-semibold py-2 px-4 rounded-xl text-sm transition shadow-lg">✓ ตรวจคำตอบ</button>
+                <button id="btn-show-solution" class="flex-1 bg-slate-700 hover:bg-slate-600 text-white font-medium py-2 px-4 rounded-xl text-sm transition">📖 ดูเฉลยวิธีคิดทีละขั้น</button>
+            </div>
+
+            <div id="calc-feedback" class="hidden rounded-xl p-3.5 bg-slate-900/90 border border-slate-700 text-xs space-y-2.5 leading-relaxed"></div>
+        </div>
+    </div>
+
+    <script>
+    /**
+     * =========================================================================
+     * 3D ACID-BASE TITRATION LAB SIMULATOR — BEAKERS, STREAMS & HOVER TOOLTIPS
+     * =========================================================================
+     */
+
+    // =========================================================================
+    // 1. CHEMICAL DATABASE (6 ACIDS, 4 BASES, 4 INDICATORS)
+    // =========================================================================
+    const ACIDS = {
+        CH3COOH: { id: 'CH3COOH', name: 'กรดแอซิติก / น้ำส้มสายชู', formula: 'CH₃COOH', mw: 60.05, density: 1.01, na: 1, isWeak: true,  ka: 1.8e-5, ka2: null,   typeLabel: 'กรดอ่อน (โมโนโปรติก)', minConc: 0.10, maxConc: 0.22, color: 0xfef08a },
+        HCl:     { id: 'HCl',     name: 'กรดไฮโดรคลอริก',           formula: 'HCl',     mw: 36.46, density: 1.00, na: 1, isWeak: false, ka: null,   ka2: null,   typeLabel: 'กรดแก่ (โมโนโปรติก)',   minConc: 0.08, maxConc: 0.20, color: 0xfde68a },
+        H2SO4:   { id: 'H2SO4',   name: 'กรดซัลฟิวริก',             formula: 'H₂SO₄',   mw: 98.08, density: 1.02, na: 2, isWeak: false, ka: null,   ka2: 1.2e-2, typeLabel: 'กรดแก่ (ไดโปรติก 2 H⁺)', minConc: 0.05, maxConc: 0.11, color: 0xfcd34d },
+        HNO3:    { id: 'HNO3',    name: 'กรดไนตริก',                formula: 'HNO₃',    mw: 63.01, density: 1.01, na: 1, isWeak: false, ka: null,   ka2: null,   typeLabel: 'กรดแก่ (โมโนโปรติก)',   minConc: 0.08, maxConc: 0.20, color: 0xfef3c7 },
+        HCOOH:   { id: 'HCOOH',   name: 'กรดฟอร์มิก',               formula: 'HCOOH',   mw: 46.03, density: 1.01, na: 1, isWeak: true,  ka: 1.8e-4, ka2: null,   typeLabel: 'กรดอ่อน (โมโนโปรติก)', minConc: 0.09, maxConc: 0.21, color: 0xfde68a },
+        H2C2O4:  { id: 'H2C2O4',  name: 'กรดออกซาลิก',              formula: 'H₂C₂O₄',  mw: 90.03, density: 1.01, na: 2, isWeak: true,  ka: 5.9e-2, ka2: 6.4e-5, typeLabel: 'กรดอ่อน (ไดโปรติก 2 H⁺)', minConc: 0.05, maxConc: 0.11, color: 0xfef9c3 }
+    };
+
+    const BASES = {
+        NaOH:      { id: 'NaOH',      name: 'โซเดียมไฮดรอกไซด์',   formula: 'NaOH',     nb: 1, isWeak: false, kb: null,   typeLabel: 'เบสแก่ (โมโนเบสิก)',    color: 0x7dd3fc },
+        KOH:       { id: 'KOH',       name: 'โพแทสเซียมไฮดรอกไซด์', formula: 'KOH',      nb: 1, isWeak: false, kb: null,   typeLabel: 'เบสแก่ (โมโนเบสิก)',    color: 0x38bdf8 },
+        'Ba(OH)2': { id: 'Ba(OH)2',   name: 'แบเรียมไฮดรอกไซด์',   formula: 'Ba(OH)₂',  nb: 2, isWeak: false, kb: null,   typeLabel: 'เบสแก่ (ไดเบสิก 2 OH⁻)', color: 0x67e8f9 },
+        NH3:       { id: 'NH3',       name: 'แอมโมเนีย',           formula: 'NH₃',      nb: 1, isWeak: true,  kb: 1.8e-5, typeLabel: 'เบสอ่อน (โมโนเบสิก)',    color: 0xa5f3fc }
+    };
+
+    const INDICATORS = {
+        phenolphthalein: { id: 'phenolphthalein', name: 'ฟีนอล์ฟทาลีน (Phenolphthalein)',    range: 'pH 8.2–10.0 • ใส → ชมพูเข้ม',     color: 0xf472b6, dot: '#f472b6' },
+        bromothymolBlue: { id: 'bromothymolBlue', name: 'โบรโมไทมอลบลู (Bromothymol Blue)', range: 'pH 6.0–7.6 • เหลือง → เขียว → น้ำเงิน', color: 0x38bdf8, dot: '#38bdf8' },
+        methylRed:       { id: 'methylRed',       name: 'เมทิลเรด (Methyl Red)',              range: 'pH 4.4–6.2 • แดง → เหลือง',        color: 0xef4444, dot: '#ef4444' },
+        methylOrange:    { id: 'methylOrange',    name: 'เมทิลออเรนจ์ (Methyl Orange)',       range: 'pH 3.1–4.4 • แดง → ส้ม → เหลือง',  color: 0xfb923c, dot: '#fb923c' }
+    };
+
+    const state = {
+        baseType: 'NaOH',
+        stdBaseConc: 0.10,
+        acidType: 'CH3COOH',
+        trueAcidConc: 0.145,
+
+        // Beakers (100 mL max each)
+        baseBeakerVol: 0.0,
+        acidBeakerVol: 0.0,
+
+        // Pipette
+        pipetteTargetVol: 10.00,
+        pipetteLiquidVol: 0.00,
+
+        // Erlenmeyer Flask
+        flaskOnStand: false,
+        flaskAcidVol: 0.00,
+        flaskWaterVol: 0.00,
+        flaskIndicator: null,
+        localFlash: 0.0,
+
+        // Burette
+        buretteFilled: false,
+        buretteReading: 0.00,
+        trialStartReading: 0.00,
+        volAddedThisTrial: 0.00,
+        stopcockMode: 'off', // 'off' | 'slow' | 'fast'
+
+        // Animation & Records
+        swirlTimer: 0,
+        curvePoints: [],
+        trials: []
+    };
+
+    // =========================================================================
+    // 2. GENERALIZED EXACT ACID-BASE EQUILIBRIUM & EQUATION GENERATOR
+    // =========================================================================
+    const KW = 1.0e-14;
+
+    function getBalancedEquation(acidKey, baseKey) {
+        const a = ACIDS[acidKey], b = BASES[baseKey];
+        const lcm = (a.na === b.nb) ? a.na : a.na * b.nb;
+        const cA = lcm / a.na;
+        const cB = lcm / b.nb;
+        const pA = cA > 1 ? `${cA}` : '';
+        const pB = cB > 1 ? `${cB}` : '';
+        const water = b.id === 'NH3' ? 'เกลือแอมโมเนียม' : `เกลือ + ${lcm > 1 ? lcm : ''}H₂O`;
+        return `${pA}${a.formula} + ${pB}${b.formula} → ${water}`;
+    }
+
+    function calculatePH(acidKey, baseKey, Ca, Va, Cb, Vb, Vw = 0) {
+        if (Va <= 0 && Vb <= 0) return 7.0;
+        const Vtot = Va + Vb + Vw;
+        const acid = ACIDS[acidKey];
+        const base = BASES[baseKey];
+        const C_A = (Ca * Va) / Vtot;
+        const C_B = (Cb * Vb) / Vtot;
+
+        // Solve charge balance f(pH) = [H+] + [Cat+] - [OH-] - [An-] = 0 via bisection
+        let low = 0.0, high = 14.0;
+        for (let i = 0; i < 60; i++) {
+            const mid = (low + high) / 2;
+            const H = Math.pow(10, -mid);
+            const OH = KW / H;
+
+            // Positive charge from base
+            let posBase = 0;
+            if (!base.isWeak) {
+                posBase = base.nb * C_B;
+            } else {
+                // Weak base NH3 + H2O <-> NH4+ + OH-
+                const Ka_conj = KW / base.kb;
+                posBase = C_B * (H / (H + Ka_conj));
+            }
+
+            // Negative charge from acid
+            let negAcid = 0;
+            if (!acid.isWeak) {
+                if (acid.na === 1) {
+                    negAcid = C_A;
+                } else {
+                    // H2SO4: first proton strong, second proton Ka2
+                    negAcid = C_A * (1 + acid.ka2 / (H + acid.ka2));
+                }
+            } else {
+                if (acid.na === 1) {
+                    negAcid = C_A * (acid.ka / (H + acid.ka));
+                } else {
+                    // Diprotic weak acid (H2C2O4)
+                    const denom = H * H + acid.ka * H + acid.ka * acid.ka2;
+                    negAcid = C_A * ((acid.ka * H + 2 * acid.ka * acid.ka2) / denom);
+                }
+            }
+
+            const charge = H + posBase - OH - negAcid;
+            if (charge > 0) low = mid; else high = mid;
+        }
+        return (low + high) / 2;
+    }
+
+    function getLiquidAppearance(indicatorId, pH) {
+        const clearColor = new THREE.Color(0xdbeafe);
+        if (!indicatorId) return { color: clearColor, opacity: 0.34 };
+        const lerpC = (c1, c2, t) => new THREE.Color(c1).lerp(new THREE.Color(c2), Math.max(0, Math.min(1, t)));
+
+        if (indicatorId === 'phenolphthalein') {
+            if (pH < 8.0) return { color: clearColor, opacity: 0.34 };
+            if (pH < 8.4) { const t = (pH - 8.0) / 0.4; return { color: lerpC(0xdbeafe, 0xfbcfe8, t), opacity: 0.34 + t * 0.28 }; }
+            if (pH < 10.0) { const t = (pH - 8.4) / 1.6; return { color: lerpC(0xfbcfe8, 0xdb2777, t), opacity: 0.62 + t * 0.24 }; }
+            return { color: new THREE.Color(0xbe185d), opacity: 0.88 };
+        }
+        if (indicatorId === 'bromothymolBlue') {
+            if (pH < 6.0) return { color: new THREE.Color(0xfacc15), opacity: 0.76 };
+            if (pH < 6.8) { const t = (pH - 6.0) / 0.8; return { color: lerpC(0xfacc15, 0x22c55e, t), opacity: 0.78 }; }
+            if (pH < 7.6) { const t = (pH - 6.8) / 0.8; return { color: lerpC(0x22c55e, 0x2563eb, t), opacity: 0.80 }; }
+            return { color: new THREE.Color(0x1d4ed8), opacity: 0.84 };
+        }
+        if (indicatorId === 'methylRed') {
+            if (pH < 4.4) return { color: new THREE.Color(0xef4444), opacity: 0.80 };
+            if (pH < 6.2) { const t = (pH - 4.4) / 1.8; return { color: lerpC(0xef4444, 0xfacc15, t), opacity: 0.76 }; }
+            return { color: new THREE.Color(0xfacc15), opacity: 0.74 };
+        }
+        if (indicatorId === 'methylOrange') {
+            if (pH < 3.1) return { color: new THREE.Color(0xef4444), opacity: 0.80 };
+            if (pH < 4.4) { const t = (pH - 3.1) / 1.3; return { color: lerpC(0xef4444, 0xfacc15, t), opacity: 0.76 }; }
+            return { color: new THREE.Color(0xfacc15), opacity: 0.74 };
+        }
+        return { color: clearColor, opacity: 0.34 };
+    }
+
+    // =========================================================================
+    // 3. THREE.JS SCENE, GRABBABLES, STREAMS, RIPPLES & HOVER HIGHLIGHT
+    // =========================================================================
+    let scene, camera, renderer, controls, raycaster, mouse;
+    const grabbables = [];
+    const hoverables = []; // includes grabbables + static equipment (burette/stopcock)
+    const staticClickables = [];
+    const labRefs = {};
+    const droplets = [];
+    const activeStreams = [];
+    const ripples = [];
+    const targetRings = [];
+
+    const drag = {
+        active: false,
+        obj: null,
+        height: 1.5,
+        plane: new THREE.Plane(new THREE.Vector3(0, 1, 0), -1.5),
+        targetPos: new THREE.Vector3(),
+        activeZone: null,
+        lastMouseX: 0,
+        shakeAccum: 0
+    };
+    let hoveredRoot = null;
+    let shadowRing = null;
+    let hoverRing = null;
+
+    const CAMERA_VIEWS = {
+        overview:  { pos: new THREE.Vector3(0.2, 6.2, 11.2), target: new THREE.Vector3(0.2, 1.8, 0) },
+        stock:     { pos: new THREE.Vector3(-3.3, 4.0, 6.0), target: new THREE.Vector3(-3.3, 1.1, 0.2) },
+        pipette:   { pos: new THREE.Vector3(0.5, 3.8, 5.5),  target: new THREE.Vector3(0.5, 1.2, 0.1) },
+        titration: { pos: new THREE.Vector3(3.8, 3.6, 5.4),  target: new THREE.Vector3(3.8, 2.0, 0.0) }
+    };
+    let camLerp = { active: false, targetPos: new THREE.Vector3(), targetLook: new THREE.Vector3() };
+
+    function initThree() {
+        const container = document.getElementById('canvas-container');
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x0f172a);
+        scene.fog = new THREE.FogExp2(0x0f172a, 0.019);
+
+        camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 100);
+        camera.position.copy(CAMERA_VIEWS.overview.pos);
+
+        renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.18;
+        container.appendChild(renderer.domElement);
+
+        controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.07;
+        controls.maxPolarAngle = Math.PI / 2 - 0.04;
+        controls.minDistance = 2.6;
+        controls.maxDistance = 18;
+        controls.target.copy(CAMERA_VIEWS.overview.target);
+
+        raycaster = new THREE.Raycaster();
+        mouse = new THREE.Vector2();
+
+        setupLights();
+        buildLabRoom();
+        buildGuideRings();
+        buildTitrationStand();
+
+        // Grabbable Lab Equipment (No Weighing!)
+        buildStockBottle('baseStock', new THREE.Vector3(-5.0, 0, -0.35), 0x0284c7);
+        buildBeaker('baseBeaker',     new THREE.Vector3(-3.5, 0, 0.65),  0x38bdf8);
+        buildStockBottle('acidStock', new THREE.Vector3(-1.9, 0, -0.35), 0xd97706);
+        buildBeaker('acidBeaker',     new THREE.Vector3(-0.6, 0, 0.65),  0xfbbf24);
+
+        buildWashBottle();
+        buildPipette();
+        buildIndicatorDroppers();
+        buildErlenmeyerFlask();
+
+        updateDynamicLabels();
+
+        window.addEventListener('resize', onWindowResize);
+        const dom = renderer.domElement;
+        dom.addEventListener('pointermove', onPointerMove);
+        dom.addEventListener('pointerdown', onPointerDown);
+        window.addEventListener('pointerup', onPointerUp);
+        dom.addEventListener('wheel', onWheel, { passive: false });
+        window.addEventListener('keydown', onKeyDown);
+    }
+
+    function setupLights() {
+        scene.add(new THREE.HemisphereLight(0xe0f2fe, 0x1e293b, 0.92));
+        const dir = new THREE.DirectionalLight(0xffffff, 1.22);
+        dir.position.set(5, 13, 8);
+        dir.castShadow = true;
+        dir.shadow.mapSize.set(2048, 2048);
+        dir.shadow.camera.left = -10; dir.shadow.camera.right = 10;
+        dir.shadow.camera.top = 10; dir.shadow.camera.bottom = -10;
+        dir.shadow.bias = -0.0005;
+        scene.add(dir);
+
+        const fill = new THREE.PointLight(0x38bdf8, 0.5, 22);
+        fill.position.set(-6, 5, 4);
+        scene.add(fill);
+    }
+
+    function makeGlass(opacity = 0.28, tint = 0xe0f2fe) {
+        return new THREE.MeshPhysicalMaterial({
+            color: tint, transparent: true, opacity,
+            roughness: 0.08, metalness: 0.05, reflectivity: 0.9, depthWrite: false
+        });
+    }
+
+    function registerGrabbable(group, id, defaultPos, restY = 0) {
+        group.userData = {
+            isGrabbable: true,
+            isHoverable: true,
+            id,
+            defaultPos: defaultPos.clone(),
+            restY
+        };
+        group.position.copy(defaultPos);
+        grabbables.push(group);
+        hoverables.push(group);
+        scene.add(group);
+    }
+
+    function buildLabRoom() {
+        const bench = new THREE.Mesh(
+            new THREE.BoxGeometry(14.8, 0.4, 5.4),
+            new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.45, metalness: 0.1 })
+        );
+        bench.position.set(0, -0.2, 0);
+        bench.receiveShadow = true;
+        scene.add(bench);
+
+        const trim = new THREE.Mesh(
+            new THREE.BoxGeometry(14.84, 0.42, 0.08),
+            new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.3, metalness: 0.3 })
+        );
+        trim.position.set(0, -0.2, 2.7);
+        scene.add(trim);
+
+        const grid = new THREE.GridHelper(14.0, 28, 0x334155, 0x1e293b);
+        grid.position.set(0, 0.004, 0);
+        grid.scale.z = 0.38;
+        scene.add(grid);
+    }
+
+    function buildGuideRings() {
+        shadowRing = new THREE.Mesh(
+            new THREE.RingGeometry(0.30, 0.42, 32),
+            new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.78 })
+        );
+        shadowRing.rotation.x = -Math.PI / 2;
+        shadowRing.position.y = 0.015;
+        shadowRing.visible = false;
+        scene.add(shadowRing);
+
+        hoverRing = new THREE.Mesh(
+            new THREE.RingGeometry(0.46, 0.56, 32),
+            new THREE.MeshBasicMaterial({ color: 0x7dd3fc, side: THREE.DoubleSide, transparent: true, opacity: 0.65 })
+        );
+        hoverRing.rotation.x = -Math.PI / 2;
+        hoverRing.position.y = 0.014;
+        hoverRing.visible = false;
+        scene.add(hoverRing);
+    }
+
+    function makeLabelTexture(title, subtitle, accentHex) {
+        const c = document.createElement('canvas');
+        c.width = 256; c.height = 128;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(0, 0, 256, 128);
+        ctx.fillStyle = accentHex;
+        ctx.fillRect(0, 0, 256, 22);
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 34px Prompt, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(title, 128, 72);
+        ctx.fillStyle = '#475569';
+        ctx.font = '600 20px Prompt, sans-serif';
+        ctx.fillText(subtitle, 128, 106);
+        const tex = new THREE.CanvasTexture(c);
+        tex.needsUpdate = true;
+        return tex;
+    }
+
+    // --- STOCK BOTTLES (BASE & ACID) ---
+    function buildStockBottle(id, pos, capColor) {
+        const g = new THREE.Group();
+        const body = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.46, 0.46, 1.25, 28),
+            makeGlass(0.36, id === 'baseStock' ? 0xe0f2fe : 0xfef3c7)
+        );
+        body.position.y = 0.625;
+        body.castShadow = true;
+        g.add(body);
+
+        const shoulder = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.18, 0.46, 0.25, 28),
+            makeGlass(0.36, id === 'baseStock' ? 0xe0f2fe : 0xfef3c7)
+        );
+        shoulder.position.y = 1.375;
+        g.add(shoulder);
+
+        const neck = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.18, 0.18, 0.22, 20),
+            makeGlass(0.4)
+        );
+        neck.position.y = 1.61;
+        g.add(neck);
+
+        const cap = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.20, 0.20, 0.20, 20),
+            new THREE.MeshStandardMaterial({ color: capColor, roughness: 0.35 })
+        );
+        cap.position.y = 1.80;
+        g.add(cap);
+
+        const liq = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.42, 0.42, 0.95, 24),
+            new THREE.MeshPhysicalMaterial({ color: id === 'baseStock' ? 0x7dd3fc : 0xfde68a, transparent: true, opacity: 0.52 })
+        );
+        liq.position.y = 0.50;
+        g.add(liq);
+
+        const labelMesh = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.468, 0.468, 0.62, 28, 1, true, -0.85, 1.7),
+            new THREE.MeshBasicMaterial({ color: 0xffffff })
+        );
+        labelMesh.position.y = 0.66;
+        g.add(labelMesh);
+        labRefs[`${id}Label`] = labelMesh;
+
+        registerGrabbable(g, id, pos, 0);
+        labRefs[id] = g;
+    }
+
+    // --- 3D BEAKERS (BASE BEAKER & ACID BEAKER 100 mL) ---
+    function buildBeaker(id, pos, accentColor) {
+        const g = new THREE.Group();
+        const wall = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.44, 0.42, 1.05, 28, 1, true),
+            makeGlass(0.32, 0xe0f2fe)
+        );
+        wall.position.y = 0.525;
+        g.add(wall);
+
+        const bottom = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.42, 0.42, 0.04, 28),
+            makeGlass(0.45, 0xe0f2fe)
+        );
+        bottom.position.y = 0.02;
+        g.add(bottom);
+
+        // Rim & Pouring Spout
+        const rim = new THREE.Mesh(
+            new THREE.TorusGeometry(0.44, 0.018, 10, 28),
+            makeGlass(0.48, 0xe0f2fe)
+        );
+        rim.rotation.x = Math.PI / 2;
+        rim.position.y = 1.05;
+        g.add(rim);
+
+        const spout = new THREE.Mesh(
+            new THREE.ConeGeometry(0.08, 0.16, 8),
+            makeGlass(0.45, 0xe0f2fe)
+        );
+        spout.rotation.z = -Math.PI / 2;
+        spout.position.set(0.47, 1.03, 0);
+        g.add(spout);
+
+        // Volume graduation marks (25, 50, 75, 100 mL)
+        for (let i = 1; i <= 4; i++) {
+            const mark = new THREE.Mesh(
+                new THREE.BoxGeometry(0.14, 0.012, 0.012),
+                new THREE.MeshBasicMaterial({ color: 0xf8fafc, transparent: true, opacity: 0.75 })
+            );
+            mark.position.set(0, 0.16 + i * 0.18, 0.435);
+            g.add(mark);
+        }
+
+        // Dynamic Liquid inside Beaker
+        const liq = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.40, 0.39, 0.85, 24),
+            new THREE.MeshPhysicalMaterial({ color: accentColor, transparent: true, opacity: 0.55, roughness: 0.1 })
+        );
+        liq.position.y = 0.05;
+        liq.scale.set(1, 0.001, 1);
+        g.add(liq);
+        labRefs[`${id}Liquid`] = liq;
+
+        // 3D Label on Beaker
+        const labelMesh = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.445, 0.442, 0.36, 24, 1, true, -0.7, 1.4),
+            new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.92 })
+        );
+        labelMesh.position.y = 0.46;
+        g.add(labelMesh);
+        labRefs[`${id}Label`] = labelMesh;
+
+        registerGrabbable(g, id, pos, 0);
+        labRefs[id] = g;
+    }
+
+    function updateDynamicLabels() {
+        const b = BASES[state.baseType];
+        const a = ACIDS[state.acidType];
+
+        labRefs.baseStockLabel.material.map = makeLabelTexture(b.formula, `${state.stdBaseConc.toFixed(2)} M เบส`, '#0284c7');
+        labRefs.baseStockLabel.material.needsUpdate = true;
+
+        labRefs.acidStockLabel.material.map = makeLabelTexture(a.formula, 'กรดตัวอย่าง (? M)', '#d97706');
+        labRefs.acidStockLabel.material.needsUpdate = true;
+
+        labRefs.baseBeakerLabel.material.map = makeLabelTexture('บีกเกอร์เบส', b.formula, '#0ea5e9');
+        labRefs.baseBeakerLabel.material.needsUpdate = true;
+
+        labRefs.acidBeakerLabel.material.map = makeLabelTexture('บีกเกอร์กรด', a.formula, '#f59e0b');
+        labRefs.acidBeakerLabel.material.needsUpdate = true;
+
+        document.getElementById('rxn-equation').textContent = getBalancedEquation(state.acidType, state.baseType);
+    }
+
+    // --- TITRATION STAND & BURETTE WITH FUNNEL ---
+    function buildTitrationStand() {
+        const g = new THREE.Group();
+        g.position.set(3.8, 0, 0.0);
+        g.userData = { isHoverable: true, id: 'burette' };
+        hoverables.push(g);
+
+        const base = new THREE.Mesh(
+            new THREE.BoxGeometry(1.9, 0.14, 1.5),
+            new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.25 })
+        );
+        base.position.y = 0.07; base.receiveShadow = true;
+        g.add(base);
+
+        const rod = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.05, 0.05, 5.4, 16),
+            new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.8, roughness: 0.25 })
+        );
+        rod.position.set(-0.68, 2.75, -0.35);
+        g.add(rod);
+
+        const clamp = new THREE.Mesh(
+            new THREE.BoxGeometry(0.76, 0.12, 0.18),
+            new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.6, roughness: 0.4 })
+        );
+        clamp.position.set(-0.32, 3.65, -0.15);
+        g.add(clamp);
+
+        const burette = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.09, 0.09, 3.3, 24, 1, true),
+            makeGlass(0.32)
+        );
+        burette.position.set(0, 3.68, 0);
+        g.add(burette);
+
+        // Top Funnel on Burette
+        const funnel = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.24, 0.07, 0.28, 20, 1, true),
+            makeGlass(0.4, 0xbae6fd)
+        );
+        funnel.position.set(0, 5.45, 0);
+        g.add(funnel);
+
+        const tip = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.07, 0.02, 0.45, 16),
+            makeGlass(0.35)
+        );
+        tip.position.set(0, 1.8, 0);
+        g.add(tip);
+
+        const valve = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.065, 0.065, 0.42, 12),
+            new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.3 })
+        );
+        valve.rotation.z = Math.PI / 2;
+        valve.position.set(0, 2.02, 0);
+        valve.userData = { staticAction: 'stopcock' };
+        staticClickables.push(valve);
+        g.add(valve);
+        labRefs.stopcock = valve;
+
+        const bLiquid = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.076, 0.076, 3.0, 16),
+            new THREE.MeshPhysicalMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.58 })
+        );
+        bLiquid.position.set(0, 3.65, 0);
+        bLiquid.scale.y = 0.001;
+        g.add(bLiquid);
+        labRefs.buretteLiquid = bLiquid;
+
+        scene.add(g);
+        labRefs.titrationStand = g;
+    }
+
+    function buildWashBottle() {
+        const g = new THREE.Group();
+        const body = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.90, 20), makeGlass(0.45, 0xe0f2fe));
+        body.position.y = 0.45;
+        g.add(body);
+        const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.18, 16), new THREE.MeshStandardMaterial({ color: 0x38bdf8 }));
+        cap.position.y = 0.99;
+        g.add(cap);
+        const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.024, 0.42, 8), new THREE.MeshStandardMaterial({ color: 0xe0f2fe }));
+        nozzle.position.set(0.15, 1.15, 0);
+        nozzle.rotation.z = -0.7;
+        g.add(nozzle);
+
+        registerGrabbable(g, 'washBottle', new THREE.Vector3(-4.8, 0, 1.25), 0);
+        labRefs.washBottle = g;
+    }
+
+    function buildPipette() {
+        const g = new THREE.Group();
+        const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.028, 2.0, 16), makeGlass(0.38));
+        tube.position.y = 1.0;
+        g.add(tube);
+        const pBulb = new THREE.Mesh(new THREE.SphereGeometry(0.12, 16, 16), makeGlass(0.38));
+        pBulb.scale.y = 1.9; pBulb.position.y = 1.05;
+        g.add(pBulb);
+        const rubber = new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 16), new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.7 }));
+        rubber.position.y = 2.1;
+        g.add(rubber);
+
+        const pLiq = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.032, 0.024, 1.0, 12),
+            new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.78 })
+        );
+        pLiq.position.y = 0.55; pLiq.scale.y = 0.001;
+        g.add(pLiq);
+        labRefs.pipetteLiquid = pLiq;
+
+        registerGrabbable(g, 'pipette', new THREE.Vector3(0.45, 0, 0.65), 0);
+        labRefs.pipette = g;
+    }
+
+    function buildIndicatorDroppers() {
+        const cfgs = [
+            { id: 'ind_phenolphthalein', color: 0xf472b6, x: 0.3, z: -1.05 },
+            { id: 'ind_bromothymolBlue', color: 0x38bdf8, x: 0.9, z: -1.05 },
+            { id: 'ind_methylRed',       color: 0xef4444, x: 1.5, z: -1.05 },
+            { id: 'ind_methylOrange',    color: 0xfb923c, x: 2.1, z: -1.05 }
+        ];
+        cfgs.forEach(c => {
+            const g = new THREE.Group();
+            const body = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.52, 16), makeGlass(0.50, 0x92400e));
+            body.position.y = 0.26;
+            g.add(body);
+            const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.10, 0.22, 12), new THREE.MeshStandardMaterial({ color: c.color, roughness: 0.4 }));
+            cap.position.y = 0.63;
+            g.add(cap);
+            registerGrabbable(g, c.id, new THREE.Vector3(c.x, 0, c.z), 0);
+        });
+    }
+
+    function buildErlenmeyerFlask() {
+        const g = new THREE.Group();
+        const body = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.55, 1.05, 28, 1, true), makeGlass(0.28));
+        body.position.y = 0.525;
+        g.add(body);
+        const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.34, 24, 1, true), makeGlass(0.28));
+        neck.position.y = 1.22;
+        g.add(neck);
+
+        const fLiq = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.41, 0.52, 0.40, 28),
+            new THREE.MeshPhysicalMaterial({ color: 0xdbeafe, transparent: true, opacity: 0.35, roughness: 0.1 })
+        );
+        fLiq.position.y = 0.21; fLiq.scale.set(0.001, 0.001, 0.001);
+        g.add(fLiq);
+        labRefs.flaskLiquid = fLiq;
+
+        const flashMesh = new THREE.Mesh(
+            new THREE.SphereGeometry(0.18, 16, 12),
+            new THREE.MeshBasicMaterial({ color: 0xec4899, transparent: true, opacity: 0 })
+        );
+        flashMesh.position.y = 0.28;
+        g.add(flashMesh);
+        labRefs.flaskFlash = flashMesh;
+
+        registerGrabbable(g, 'flask', new THREE.Vector3(1.75, 0, 0.8), 0);
+        labRefs.flask = g;
+    }
+
+    // =========================================================================
+    // 4. 3D CURVED POURING STREAM, TEARDROP DROPLETS & RIPPLES
+    // =========================================================================
+    function spawnCurvedStream(startPos, endPos, colorHex, duration = 0.85, radius = 0.028) {
+        const mid = startPos.clone().lerp(endPos, 0.5);
+        mid.y = Math.max(startPos.y, endPos.y) * 0.55 + endPos.y * 0.45 + 0.18;
+        const curve = new THREE.QuadraticBezierCurve3(startPos, mid, endPos);
+        const geo = new THREE.TubeGeometry(curve, 18, radius, 8, false);
+        const mat = new THREE.MeshPhysicalMaterial({
+            color: colorHex, transparent: true, opacity: 0.78, roughness: 0.05
+        });
+        const mesh = new THREE.Mesh(geo, mat);
+        scene.add(mesh);
+        activeStreams.push({ mesh, life: duration, maxLife: duration, endPos: endPos.clone(), colorHex });
+
+        // Splash droplets + ripple at impact point
+        spawnParticles(endPos, colorHex, 6, true);
+        spawnRipple(endPos, colorHex);
+    }
+
+    function spawnRipple(pos, colorHex) {
+        const ring = new THREE.Mesh(
+            new THREE.RingGeometry(0.04, 0.08, 24),
+            new THREE.MeshBasicMaterial({ color: colorHex, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+        );
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.set(pos.x, pos.y + 0.02, pos.z);
+        scene.add(ring);
+        ripples.push({ mesh: ring, life: 0.55, maxLife: 0.55 });
+    }
+
+    function spawnParticles(pos, colorHex, count = 1, splashUp = false) {
+        for (let i = 0; i < count; i++) {
+            // Teardrop shape for falling drops
+            const p = new THREE.Mesh(
+                new THREE.SphereGeometry(splashUp ? 0.024 : 0.032, 8, 8),
+                new THREE.MeshBasicMaterial({ color: colorHex })
+            );
+            if (!splashUp) p.scale.set(0.85, 1.45, 0.85);
+            p.position.copy(pos).add(new THREE.Vector3((Math.random() - 0.5) * 0.06, 0, (Math.random() - 0.5) * 0.06));
+            p.userData = {
+                vx: splashUp ? (Math.random() - 0.5) * 0.05 : 0,
+                vy: splashUp ? (0.04 + Math.random() * 0.04) : -0.025,
+                vz: splashUp ? (Math.random() - 0.5) * 0.05 : 0,
+                floorY: splashUp ? pos.y - 0.05 : 0.38
+            };
+            scene.add(p);
+            droplets.push(p);
+        }
+    }
+
+    // =========================================================================
+    // 5. DYNAMIC HOVER TOOLTIP CONTENT GENERATOR
+    // =========================================================================
+    function getTooltipData(id) {
+        const b = BASES[state.baseType];
+        const a = ACIDS[state.acidType];
+        if (id === 'baseStock') {
+            return {
+                dot: '#38bdf8',
+                title: `${b.name} (${b.formula})`,
+                badge: `${state.stdBaseConc.toFixed(3)} M • ${b.typeLabel}`,
+                detail: 'ขวดสารละลายมาตรฐานเบส (Titrant)',
+                hint: 'คลิกค้างเพื่อหยิบและเทลงบีกเกอร์เบส'
+            };
+        }
+        if (id === 'acidStock') {
+            return {
+                dot: '#fbbf24',
+                title: `${a.name} (${a.formula})`,
+                badge: `ไม่ทราบความเข้มข้น (? M) • ${a.typeLabel}`,
+                detail: 'ขวดสารละลายกรดตัวอย่าง (Analyte)',
+                hint: 'คลิกค้างเพื่อหยิบและเทลงบีกเกอร์กรด'
+            };
+        }
+        if (id === 'baseBeaker') {
+            return {
+                dot: '#38bdf8',
+                title: `บีกเกอร์เบส (${b.formula}) — 100 mL`,
+                badge: state.baseBeakerVol > 0 ? `มีสารอยู่ ${state.baseBeakerVol.toFixed(1)} mL (${state.stdBaseConc.toFixed(2)} M)` : 'ว่างเปล่า (0.0 mL)',
+                detail: `สำหรับแบ่ง ${b.formula} เพื่อนำไปเทเติมบิวเรตต์`,
+                hint: state.baseBeakerVol > 0 ? 'คลิกค้างยกไปจ่อปากกรวยบิวเรตต์เพื่อเติมสาร' : 'เทเบสจากขวดสารละลายเบสลงในบีกเกอร์นี้'
+            };
+        }
+        if (id === 'acidBeaker') {
+            return {
+                dot: '#fbbf24',
+                title: `บีกเกอร์กรด (${a.formula}) — 100 mL`,
+                badge: state.acidBeakerVol > 0 ? `มีสารอยู่ ${state.acidBeakerVol.toFixed(1)} mL` : 'ว่างเปล่า (0.0 mL)',
+                detail: `สำหรับแบ่ง ${a.formula} เพื่อให้ปิเปตต์ดูดสาร`,
+                hint: state.acidBeakerVol > 0 ? 'นำปิเปตต์มาจุ่มเพื่อดูดกรดตัวอย่าง' : 'เทกรดจากขวดสารละลายกรดลงในบีกเกอร์นี้'
+            };
+        }
+        if (id === 'burette') {
+            return {
+                dot: '#34d399',
+                title: `บิวเรตต์ขนาด 50.00 mL (${b.formula})`,
+                badge: state.buretteFilled ? `ระดับปัจจุบัน: ${state.buretteReading.toFixed(2)} mL` : 'ยังไม่ได้เติมสารเบส',
+                detail: 'คลิกที่ก๊อกสีฟ้าเพื่อเปิด/ปิด หรือใช้ปุ่มด้านล่าง',
+                hint: state.buretteFilled ? 'พร้อมปล่อยสารเบสลงขวดรูปชมพู่' : 'ยกบีกเกอร์เบสมาเทเติมที่ปากกรวยด้านบน'
+            };
+        }
+        if (id === 'pipette') {
+            return {
+                dot: '#fde047',
+                title: `ปิเปตต์ปริมาตร (${state.pipetteTargetVol.toFixed(2)} mL)`,
+                badge: state.pipetteLiquidVol > 0 ? `มีกรดในปิเปตต์ ${state.pipetteLiquidVol.toFixed(2)} mL` : 'ว่างเปล่า (0.00 mL)',
+                detail: 'ใช้ดูดกรดตัวอย่างจากบีกเกอร์กรดอย่างแม่นยำ',
+                hint: state.pipetteLiquidVol > 0 ? 'ลากไปเหนือขวดรูปชมพู่เพื่อปล่อยสาร' : 'คลิกค้างลากไปจุ่มในบีกเกอร์กรดเพื่อดูดสาร'
+            };
+        }
+        if (id === 'washBottle') {
+            return {
+                dot: '#7dd3fc',
+                title: 'ขวดฉีดน้ำกลั่น (H₂O • Distilled Water)',
+                badge: 'น้ำกลั่นบริสุทธิ์ (pH 7.0)',
+                detail: 'ใช้ฉีดเติมน้ำกลั่นลงขวดรูปชมพู่ (ไม่เปลี่ยนจำนวนโมลกรด)',
+                hint: 'คลิกค้างลากไปจ่อเหนือขวดรูปชมพู่เพื่อฉีดน้ำ'
+            };
+        }
+        if (id === 'flask') {
+            const indName = state.flaskIndicator ? INDICATORS[state.flaskIndicator].name : 'ยังไม่หยดอินดิเคเตอร์';
+            return {
+                dot: '#f472b6',
+                title: 'ขวดรูปชมพู่ (Erlenmeyer Flask 250 mL)',
+                badge: state.flaskAcidVol > 0 ? `กรด ${a.formula} ${state.flaskAcidVol.toFixed(2)} mL + เบส ${state.volAddedThisTrial.toFixed(2)} mL` : 'ว่างเปล่า (0.00 mL)',
+                detail: `อินดิเคเตอร์: ${indName}`,
+                hint: 'คลิกค้างเพื่อย้ายวางใต้ก๊อกบิวเรตต์ หรือแกว่งเมาส์เพื่อเขย่าผสม'
+            };
+        }
+        if (id.startsWith('ind_')) {
+            const ind = INDICATORS[id.replace('ind_', '')];
+            return {
+                dot: ind.dot,
+                title: ind.name,
+                badge: ind.range,
+                detail: 'สารละลายอินดิเคเตอร์สำหรับบอกจุดยุติ',
+                hint: 'คลิกค้างลากไปเหนือขวดรูปชมพู่เพื่อหยด 3 หยด'
+            };
+        }
+        return { dot: '#38bdf8', title: id, badge: '', detail: '', hint: '' };
+    }
+
+    // =========================================================================
+    // 6. INTERACTIVE DROP-ZONES & ACTIONS
+    // =========================================================================
+    function getValidZonesFor(heldId) {
+        const zones = [];
+        const b = BASES[state.baseType], a = ACIDS[state.acidType];
+
+        if (heldId === 'baseStock') {
+            zones.push({
+                id: 'pour_base_beaker',
+                pos: labRefs.baseBeaker.position.clone().add(new THREE.Vector3(0, 1.3, 0)),
+                radius: 0.95,
+                prompt: `ปล่อยเมาส์เพื่อเท ${b.formula} (+60 mL) ลงบีกเกอร์เบส`,
+                tiltZ: -0.95
+            });
+        } else if (heldId === 'baseBeaker' && state.baseBeakerVol >= 20) {
+            zones.push({
+                id: 'fill_burette',
+                pos: new THREE.Vector3(3.8, 5.45, 0.0),
+                radius: 1.35,
+                prompt: `ปล่อยเมาส์เพื่อเท ${b.formula} จากบีกเกอร์เติมบิวเรตต์ (0.00 mL)`,
+                tiltZ: -0.95
+            });
+        } else if (heldId === 'acidStock') {
+            zones.push({
+                id: 'pour_acid_beaker',
+                pos: labRefs.acidBeaker.position.clone().add(new THREE.Vector3(0, 1.3, 0)),
+                radius: 0.95,
+                prompt: `ปล่อยเมาส์เพื่อเทกรด ${a.formula} (+60 mL) ลงบีกเกอร์กรด`,
+                tiltZ: -0.95
+            });
+        } else if (heldId === 'pipette') {
+            if (state.acidBeakerVol >= state.pipetteTargetVol) {
+                zones.push({
+                    id: 'aspirate_acid',
+                    pos: labRefs.acidBeaker.position.clone().add(new THREE.Vector3(0, 1.1, 0)),
+                    radius: 0.9,
+                    prompt: `ปล่อยเมาส์เพื่อดูดกรด ${a.formula} (${state.pipetteTargetVol.toFixed(2)} mL)`,
+                    tiltZ: 0
+                });
+            }
+            if (state.pipetteLiquidVol > 0) {
+                zones.push({
+                    id: 'dispense_acid',
+                    pos: labRefs.flask.position.clone().add(new THREE.Vector3(0, 1.4, 0)),
+                    radius: 0.95,
+                    prompt: `ปล่อยเมาส์เพื่อปล่อยกรด ${state.pipetteLiquidVol.toFixed(2)} mL ลงขวดรูปชมพู่`,
+                    tiltZ: 0
+                });
+            }
+        } else if (heldId === 'washBottle') {
+            zones.push({
+                id: 'spray_water_flask',
+                pos: labRefs.flask.position.clone().add(new THREE.Vector3(0, 1.4, 0)),
+                radius: 0.95,
+                prompt: 'ปล่อยเมาส์เพื่อฉีดน้ำกลั่น (+10 mL) ลงขวดรูปชมพู่',
+                tiltZ: -0.65
+            });
+        } else if (heldId.startsWith('ind_')) {
+            zones.push({
+                id: 'drop_indicator',
+                pos: labRefs.flask.position.clone().add(new THREE.Vector3(0, 1.38, 0)),
+                radius: 0.95,
+                prompt: 'ปล่อยเมาส์เพื่อหยดอินดิเคเตอร์ 3 หยดลงขวดรูปชมพู่',
+                tiltZ: Math.PI * 0.78
+            });
+        } else if (heldId === 'flask') {
+            zones.push({
+                id: 'snap_stand',
+                pos: new THREE.Vector3(3.8, 0.14, 0.0),
+                radius: 1.05,
+                prompt: 'ปล่อยเมาส์เพื่อวางขวดรูปชมพู่ใต้ก๊อกบิวเรตต์',
+                tiltZ: 0
+            });
+        }
+        return zones;
+    }
+
+    function showTargetRings(zones) {
+        clearTargetRings();
+        zones.forEach(z => {
+            const ring = new THREE.Mesh(
+                new THREE.RingGeometry(0.38, 0.52, 32),
+                new THREE.MeshBasicMaterial({ color: 0x34d399, side: THREE.DoubleSide, transparent: true, opacity: 0.88 })
+            );
+            ring.rotation.x = -Math.PI / 2;
+            ring.position.set(z.pos.x, Math.max(0.03, z.pos.y - 0.1), z.pos.z);
+            ring.userData.zone = z;
+            scene.add(ring);
+            targetRings.push(ring);
+        });
+    }
+
+    function clearTargetRings() {
+        targetRings.forEach(r => scene.remove(r));
+        targetRings.length = 0;
+    }
+
+    function executeZoneAction(zone, heldObj) {
+        const id = zone.id;
+        const b = BASES[state.baseType], a = ACIDS[state.acidType];
+
+        if (id === 'pour_base_beaker') {
+            const start = labRefs.baseBeaker.position.clone().add(new THREE.Vector3(-0.35, 1.55, 0));
+            const end = labRefs.baseBeaker.position.clone().add(new THREE.Vector3(0, 0.55, 0));
+            spawnCurvedStream(start, end, b.color, 0.9, 0.032);
+            state.baseBeakerVol = Math.min(100, state.baseBeakerVol + 60);
+            showToast(`เท ${b.formula} ลงบีกเกอร์เบสแล้ว (${state.baseBeakerVol.toFixed(0)} mL)`, 'success');
+        } else if (id === 'fill_burette') {
+            const start = new THREE.Vector3(3.35, 5.75, 0);
+            const end = new THREE.Vector3(3.8, 5.38, 0);
+            spawnCurvedStream(start, end, b.color, 1.0, 0.026);
+            state.baseBeakerVol = Math.max(0, state.baseBeakerVol - 50);
+            state.buretteFilled = true;
+            state.buretteReading = 0.00;
+            state.trialStartReading = 0.00;
+            state.stopcockMode = 'off';
+            drawMeniscus();
+            showToast(`เติม ${b.formula} (${state.stdBaseConc.toFixed(2)} M) ลงบิวเรตต์เต็ม 0.00 mL แล้ว!`, 'success');
+        } else if (id === 'pour_acid_beaker') {
+            const start = labRefs.acidBeaker.position.clone().add(new THREE.Vector3(-0.35, 1.55, 0));
+            const end = labRefs.acidBeaker.position.clone().add(new THREE.Vector3(0, 0.55, 0));
+            spawnCurvedStream(start, end, a.color, 0.9, 0.032);
+            state.acidBeakerVol = Math.min(100, state.acidBeakerVol + 60);
+            showToast(`เทกรดตัวอย่าง ${a.formula} ลงบีกเกอร์กรดแล้ว (${state.acidBeakerVol.toFixed(0)} mL)`, 'success');
+        } else if (id === 'aspirate_acid') {
+            state.acidBeakerVol = Math.max(0, state.acidBeakerVol - state.pipetteTargetVol);
+            state.pipetteLiquidVol = state.pipetteTargetVol;
+            spawnRipple(labRefs.acidBeaker.position.clone().add(new THREE.Vector3(0, 0.5, 0)), a.color);
+            showToast(`ดูดกรด ${a.formula} ${state.pipetteLiquidVol.toFixed(2)} mL เข้าปิเปตต์แล้ว ลากไปปล่อยลงขวดรูปชมพู่!`, 'info');
+        } else if (id === 'dispense_acid') {
+            if (state.flaskAcidVol > 0) {
+                showToast('มีกรดในขวดรูปชมพู่แล้ว หากต้องการทำซ้ำให้กดล้างขวดในสมุดบันทึก', 'warn');
+            } else {
+                const start = labRefs.flask.position.clone().add(new THREE.Vector3(0, 1.48, 0));
+                const end = labRefs.flask.position.clone().add(new THREE.Vector3(0, 0.28, 0));
+                spawnCurvedStream(start, end, a.color, 0.8, 0.022);
+                state.flaskAcidVol = state.pipetteLiquidVol;
+                state.pipetteLiquidVol = 0;
+                state.volAddedThisTrial = 0;
+                state.trialStartReading = state.buretteReading;
+                state.curvePoints = [];
+                recordCurvePoint();
+                showToast(`ปล่อยกรด ${a.formula} ${state.flaskAcidVol.toFixed(2)} mL ลงขวดรูปชมพู่แล้ว!`, 'success');
+            }
+        } else if (id === 'spray_water_flask') {
+            const start = labRefs.flask.position.clone().add(new THREE.Vector3(-0.3, 1.55, 0));
+            const end = labRefs.flask.position.clone().add(new THREE.Vector3(0, 0.35, 0));
+            spawnCurvedStream(start, end, 0xbae6fd, 0.65, 0.018);
+            state.flaskWaterVol += 10;
+            showToast('ฉีดน้ำกลั่น (+10 mL) ลงขวดรูปชมพู่แล้ว', 'info');
+        } else if (id === 'drop_indicator') {
+            if (state.flaskAcidVol <= 0) {
+                showToast('กรุณาปิเปตต์กรดตัวอย่างลงขวดรูปชมพู่ก่อนหยดอินดิเคเตอร์', 'warn');
+            } else {
+                const indKey = heldObj.userData.id.replace('ind_', '');
+                state.flaskIndicator = indKey;
+                spawnParticles(labRefs.flask.position.clone().add(new THREE.Vector3(0, 1.38, 0)), INDICATORS[indKey].color, 3, false);
+                spawnRipple(labRefs.flask.position.clone().add(new THREE.Vector3(0, 0.3, 0)), INDICATORS[indKey].color);
+                state.swirlTimer = 0.8;
+                showToast(`หยด ${INDICATORS[indKey].name} 3 หยดลงขวดรูปชมพู่แล้ว!`, 'success');
+            }
+        } else if (id === 'snap_stand') {
+            heldObj.position.set(3.8, 0.14, 0.0);
+            state.flaskOnStand = true;
+            showToast('วางขวดรูปชมพู่ใต้ก๊อกบิวเรตต์แล้ว พร้อมเริ่มไทเทรท!', 'success');
+        }
+
+        updateAllVisuals();
+        updateMissionText();
+    }
+
+    // =========================================================================
+    // 7. POINTER EVENTS (HOVER TOOLTIP, GRAB, LIFT, DRAG & SHAKE)
+    // =========================================================================
+    function getHoverableRoot(obj) {
+        let cur = obj;
+        while (cur) {
+            if (cur.userData && cur.userData.isHoverable) return cur;
+            cur = cur.parent;
+        }
+        return null;
+    }
+
+    function updateMouse(e) {
+        const rect = renderer.domElement.getBoundingClientRect();
+        mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    }
+
+    function onPointerMove(e) {
+        updateMouse(e);
+        raycaster.setFromCamera(mouse, camera);
+
+        if (drag.active && drag.obj) {
+            drag.plane.constant = -drag.height;
+            const hitPt = new THREE.Vector3();
+            if (raycaster.ray.intersectPlane(drag.plane, hitPt)) {
+                hitPt.x = Math.max(-6.5, Math.min(6.5, hitPt.x));
+                hitPt.z = Math.max(-2.2, Math.min(2.3, hitPt.z));
+                drag.targetPos.set(hitPt.x, drag.height, hitPt.z);
+            }
+
+            if (drag.obj.userData.id === 'flask') {
+                const dx = Math.abs(e.clientX - drag.lastMouseX);
+                if (dx > 16) {
+                    drag.shakeAccum += dx;
+                    if (drag.shakeAccum > 55) {
+                        state.swirlTimer = 1.0;
+                        state.localFlash = Math.max(0, state.localFlash - 0.55);
+                        drag.shakeAccum = 0;
+                    }
+                }
+            }
+            drag.lastMouseX = e.clientX;
+
+            let matched = null;
+            for (const ring of targetRings) {
+                const z = ring.userData.zone;
+                if (Math.hypot(drag.targetPos.x - z.pos.x, drag.targetPos.z - z.pos.z) <= z.radius) {
+                    matched = z; break;
+                }
+            }
+            drag.activeZone = matched;
+            const promptEl = document.getElementById('zone-prompt');
+            if (matched) {
+                document.getElementById('zone-prompt-text').textContent = matched.prompt;
+                promptEl.classList.remove('hidden');
+            } else {
+                promptEl.classList.add('hidden');
+            }
+            return;
+        }
+
+        // Hover detection for Rich Tooltip & Highlight Ring
+        const tooltip = document.getElementById('hover-tooltip');
+        const hits = raycaster.intersectObjects(hoverables, true);
+        if (hits.length > 0) {
+            const root = getHoverableRoot(hits[0].object);
+            if (root) {
+                hoveredRoot = root;
+                const info = getTooltipData(root.userData.id);
+                document.getElementById('tt-dot').style.backgroundColor = info.dot;
+                document.getElementById('tt-title').textContent = info.title;
+                document.getElementById('tt-badge').textContent = info.badge;
+                document.getElementById('tt-detail').textContent = info.detail;
+                document.getElementById('tt-hint').textContent = info.hint;
+
+                const tx = Math.min(window.innerWidth - 280, e.clientX + 16);
+                const ty = Math.min(window.innerHeight - 130, Math.max(12, e.clientY - 16));
+                tooltip.style.left = `${tx}px`;
+                tooltip.style.top = `${ty}px`;
+                tooltip.classList.remove('hidden');
+
+                hoverRing.position.set(root.position.x, 0.016, root.position.z);
+                hoverRing.visible = true;
+                document.body.classList.toggle('cursor-grab', !!root.userData.isGrabbable);
+                document.body.style.cursor = root.userData.isGrabbable ? '' : 'pointer';
+                return;
+            }
+        }
+
+        hoveredRoot = null;
+        hoverRing.visible = false;
+        document.body.classList.remove('cursor-grab');
+        document.body.style.cursor = 'default';
+        tooltip.classList.add('hidden');
+    }
+
+    function onPointerDown(e) {
+        if (e.button !== 0) return;
+        updateMouse(e);
+        raycaster.setFromCamera(mouse, camera);
+
+        const hitsStatic = raycaster.intersectObjects(staticClickables, false);
+        if (hitsStatic.length > 0 && hitsStatic[0].object.userData.staticAction === 'stopcock') {
+            cycleStopcock();
+            return;
+        }
+
+        const hitsGrab = raycaster.intersectObjects(grabbables, true);
+        if (hitsGrab.length > 0) {
+            const root = getHoverableRoot(hitsGrab[0].object);
+            if (!root || !root.userData.isGrabbable) return;
+
+            drag.active = true;
+            drag.obj = root;
+            drag.height = Math.max(1.3, root.position.y + 0.9);
+            drag.targetPos.set(root.position.x, drag.height, root.position.z);
+            drag.lastMouseX = e.clientX;
+            drag.activeZone = null;
+
+            if (root.userData.id === 'flask') state.flaskOnStand = false;
+
+            controls.enabled = false;
+            hoverRing.visible = false;
+            document.body.classList.remove('cursor-grab');
+            document.body.classList.add('cursor-grabbing');
+            document.getElementById('hover-tooltip').classList.add('hidden');
+            document.getElementById('held-item-name').textContent = getTooltipData(root.userData.id).title;
+            const hBadge = document.getElementById('held-height-badge');
+            hBadge.textContent = `${drag.height.toFixed(1)}m`;
+            hBadge.classList.remove('hidden');
+
+            shadowRing.visible = true;
+            showTargetRings(getValidZonesFor(root.userData.id));
+        }
+    }
+
+    function onPointerUp() {
+        if (!drag.active || !drag.obj) return;
+        const held = drag.obj;
+        const zone = drag.activeZone;
+
+        drag.active = false;
+        drag.obj = null;
+        drag.activeZone = null;
+        controls.enabled = true;
+        document.body.classList.remove('cursor-grabbing');
+        document.getElementById('zone-prompt').classList.add('hidden');
+        document.getElementById('held-item-name').textContent = 'มือว่าง (คลิกค้างเพื่อหยิบ)';
+        document.getElementById('held-height-badge').classList.add('hidden');
+        shadowRing.visible = false;
+        clearTargetRings();
+
+        held.rotation.set(0, 0, 0);
+
+        if (zone) {
+            executeZoneAction(zone, held);
+            if (zone.id !== 'snap_stand') held.position.y = held.userData.restY;
+        } else {
+            held.position.y = held.userData.restY;
+        }
+    }
+
+    function onWheel(e) {
+        if (drag.active) {
+            e.preventDefault();
+            drag.height = Math.max(0.4, Math.min(5.8, drag.height - e.deltaY * 0.0025));
+            drag.targetPos.y = drag.height;
+            document.getElementById('held-height-badge').textContent = `${drag.height.toFixed(1)}m`;
+        }
+    }
+
+    function onKeyDown(e) {
+        if (!drag.active) return;
+        if (e.key === 'q' || e.key === 'Q') {
+            drag.height = Math.max(0.4, drag.height - 0.35);
+            drag.targetPos.y = drag.height;
+            document.getElementById('held-height-badge').textContent = `${drag.height.toFixed(1)}m`;
+        } else if (e.key === 'e' || e.key === 'E') {
+            drag.height = Math.min(5.8, drag.height + 0.35);
+            drag.targetPos.y = drag.height;
+            document.getElementById('held-height-badge').textContent = `${drag.height.toFixed(1)}m`;
+        }
+    }
+
+    // =========================================================================
+    // 8. TITRATION, VISUAL UPDATES, MENISCUS & CURVE
+    // =========================================================================
+    function setStopcock(mode) {
+        if (mode !== 'off') {
+            if (!state.buretteFilled) { showToast('กรุณาเติมเบสลงบิวเรตต์ก่อน', 'warn'); return; }
+            if (!state.flaskOnStand) { showToast('กรุณาวางขวดรูปชมพู่ใต้ก๊อกบิวเรตต์ก่อน', 'warn'); return; }
+            if (state.flaskAcidVol <= 0) { showToast('ยังไม่มีกรดตัวอย่างในขวดรูปชมพู่ กรุณาปิเปตต์ก่อน', 'warn'); return; }
+        }
+        state.stopcockMode = mode;
+        updateStopcockButtons();
+        updateAllVisuals();
+    }
+
+    function cycleStopcock() {
+        const order = ['off', 'slow', 'fast'];
+        setStopcock(order[(order.indexOf(state.stopcockMode) + 1) % order.length]);
+    }
+
+    function addTitrant(dv) {
+        if (state.buretteReading + dv > 50.00) {
+            setStopcock('off');
+            showToast('สารในบิวเรตต์หมดแล้ว (50.00 mL) กรุณาเติมใหม่', 'warn');
+            return;
+        }
+        state.buretteReading += dv;
+        state.volAddedThisTrial += dv;
+        if (state.flaskIndicator === 'phenolphthalein') {
+            state.localFlash = Math.min(0.85, state.localFlash + 0.32);
+        }
+        recordCurvePoint();
+        updateAllVisuals();
+        drawMeniscus();
+        drawCurve();
+        updateMissionText();
+    }
+
+    function recordCurvePoint() {
+        if (state.flaskAcidVol <= 0) return;
+        const ph = calculatePH(state.acidType, state.baseType, state.trueAcidConc, state.flaskAcidVol, state.stdBaseConc, state.volAddedThisTrial, state.flaskWaterVol);
+        state.curvePoints.push({ v: state.volAddedThisTrial, ph });
+        document.getElementById('live-ph-badge').textContent = `pH: ${ph.toFixed(2)}`;
+    }
+
+    function updateStopcockButtons() {
+        const m = state.stopcockMode;
+        document.getElementById('btn-stop-off').className = m === 'off' ? 'px-2.5 py-1.5 rounded-xl font-bold bg-rose-600 text-white' : 'glass-btn px-2.5 py-1.5 rounded-xl font-bold text-slate-300';
+        document.getElementById('btn-stop-slow').className = m === 'slow' ? 'px-2.5 py-1.5 rounded-xl font-semibold bg-amber-500 text-slate-950' : 'glass-btn px-2.5 py-1.5 rounded-xl font-semibold text-amber-300';
+        document.getElementById('btn-stop-fast').className = m === 'fast' ? 'px-2.5 py-1.5 rounded-xl font-semibold bg-emerald-500 text-slate-950' : 'glass-btn px-2.5 py-1.5 rounded-xl font-semibold text-emerald-300';
+    }
+
+    function updateAllVisuals() {
+        // Beakers liquid levels
+        const bFrac = Math.max(0.001, state.baseBeakerVol / 100);
+        labRefs.baseBeakerLiquid.scale.y = bFrac;
+        labRefs.baseBeakerLiquid.position.y = 0.04 + (bFrac * 0.85) / 2;
+        labRefs.baseBeakerLiquid.material.color.setHex(BASES[state.baseType].color);
+
+        const aFrac = Math.max(0.001, state.acidBeakerVol / 100);
+        labRefs.acidBeakerLiquid.scale.y = aFrac;
+        labRefs.acidBeakerLiquid.position.y = 0.04 + (aFrac * 0.85) / 2;
+        labRefs.acidBeakerLiquid.material.color.setHex(ACIDS[state.acidType].color);
+
+        // Pipette liquid
+        const pr = state.pipetteLiquidVol / 25.0;
+        labRefs.pipetteLiquid.scale.y = pr > 0 ? Math.max(0.3, pr) : 0.001;
+
+        // Burette liquid
+        if (!state.buretteFilled) {
+            labRefs.buretteLiquid.scale.y = 0.001;
+        } else {
+            const rem = Math.max(0.001, (50.0 - state.buretteReading) / 50.0);
+            labRefs.buretteLiquid.scale.y = rem;
+            labRefs.buretteLiquid.position.y = 2.15 + (rem * 3.0) / 2;
+        }
+
+        labRefs.stopcock.rotation.x = state.stopcockMode === 'off' ? 0 : (state.stopcockMode === 'slow' ? Math.PI / 4 : Math.PI / 2);
+
+        // Erlenmeyer flask liquid & color
+        const tot = state.flaskAcidVol + state.volAddedThisTrial + state.flaskWaterVol;
+        if (tot <= 0) {
+            labRefs.flaskLiquid.scale.set(0.001, 0.001, 0.001);
+        } else {
+            const hs = Math.min(1.75, 0.42 + (tot / 70) * 1.0);
+            labRefs.flaskLiquid.scale.set(1, hs, 1);
+            labRefs.flaskLiquid.position.y = 0.20 * hs;
+            const ph = calculatePH(state.acidType, state.baseType, state.trueAcidConc, state.flaskAcidVol, state.stdBaseConc, state.volAddedThisTrial, state.flaskWaterVol);
+            const app = getLiquidAppearance(state.flaskIndicator, ph);
+            labRefs.flaskLiquid.material.color.copy(app.color);
+            labRefs.flaskLiquid.material.opacity = app.opacity;
+        }
+
+        // HUD
+        document.getElementById('stat-beakers').textContent = `${state.baseBeakerVol.toFixed(0)} / ${state.acidBeakerVol.toFixed(0)} mL`;
+        document.getElementById('stat-flask-acid').textContent = `${state.flaskAcidVol.toFixed(2)} mL`;
+        document.getElementById('stat-indicator').textContent = state.flaskIndicator ? INDICATORS[state.flaskIndicator].name.split(' ')[0] : 'ไม่มี';
+        document.getElementById('stat-vol-added').textContent = `${state.volAddedThisTrial.toFixed(2)} mL`;
+    }
+
+    function updateMissionText() {
+        const el = document.getElementById('mission-text');
+        const b = BASES[state.baseType].formula, a = ACIDS[state.acidType].formula;
+        if (!state.buretteFilled) {
+            if (state.baseBeakerVol < 20) {
+                el.innerHTML = `1) หยิบ <b>ขวดเบส ${b}</b> เทลง <b>บีกเกอร์เบส</b> (หรือกดปุ่มลัดด้านซ้าย)`;
+            } else {
+                el.innerHTML = `2) หยิบ <b>บีกเกอร์เบส</b> ยกขึ้นสูง (กด E/สกรอลล์) ไปจ่อปากกรวย <b>บิวเรตต์</b> เพื่อเติมสาร`;
+            }
+        } else if (state.flaskAcidVol <= 0) {
+            if (state.acidBeakerVol < state.pipetteTargetVol) {
+                el.innerHTML = `3) หยิบ <b>ขวดกรด ${a}</b> เทลง <b>บีกเกอร์กรด</b>`;
+            } else {
+                el.innerHTML = `4) หยิบ <b>ปิเปตต์</b> จุ่มดูดกรดจาก <b>บีกเกอร์กรด</b> แล้วลากไปปล่อยลง <b>ขวดรูปชมพู่</b>`;
+            }
+        } else if (!state.flaskIndicator) {
+            el.innerHTML = `5) หยิบ <b>ขวดหยดอินดิเคเตอร์</b> ไปเหนือ <b>ขวดรูปชมพู่</b> เพื่อหยด 3 หยด`;
+        } else if (!state.flaskOnStand) {
+            el.innerHTML = `6) หยิบ <b>ขวดรูปชมพู่</b> ลากไปวางบน <b>ฐานสีขาวใต้ก๊อกบิวเรตต์</b>`;
+        } else {
+            el.innerHTML = `7) เปิด <b>ก๊อกบิวเรตต์</b> ไทเทรทจนถึงจุดยุติ เขย่าขวด บันทึกผล และกด <b>คำนวณผล</b>!`;
+        }
+    }
+
+    function drawMeniscus() {
+        const canvas = document.getElementById('meniscus-canvas');
+        const ctx = canvas.getContext('2d');
+        const w = canvas.width, h = canvas.height;
+        ctx.clearRect(0, 0, w, h);
+        ctx.fillStyle = '#0f172a'; ctx.fillRect(0, 0, w, h);
+
+        const reading = state.buretteFilled ? state.buretteReading : 50.00;
+        document.getElementById('meniscus-reading').textContent = state.buretteFilled ? `${reading.toFixed(2)} mL` : '-- mL';
+
+        const L = 62, R = 158, midY = h / 2;
+        ctx.fillStyle = '#1e293b'; ctx.fillRect(L, 0, R - L, h);
+
+        if (state.buretteFilled) {
+            ctx.fillStyle = 'rgba(56, 189, 248, 0.34)';
+            ctx.beginPath();
+            ctx.moveTo(L, midY - 7);
+            ctx.quadraticCurveTo((L + R) / 2, midY + 7, R, midY - 7);
+            ctx.lineTo(R, h); ctx.lineTo(L, h); ctx.closePath(); ctx.fill();
+
+            ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.2;
+            ctx.beginPath();
+            ctx.moveTo(L, midY - 7);
+            ctx.quadraticCurveTo((L + R) / 2, midY + 7, R, midY - 7);
+            ctx.stroke();
+        }
+
+        const pxPerMl = 36;
+        ctx.strokeStyle = '#cbd5e1'; ctx.fillStyle = '#e2e8f0';
+        ctx.font = '11px JetBrains Mono, monospace'; ctx.textAlign = 'right';
+        for (let m = Math.floor(reading - 2) * 10; m <= Math.ceil(reading + 2) * 10; m++) {
+            const val = m / 10;
+            if (val < 0 || val > 50) continue;
+            const y = midY + (val - reading) * pxPerMl;
+            if (y < -5 || y > h + 5) continue;
+            const isMajor = m % 10 === 0, isHalf = m % 5 === 0 && !isMajor;
+            ctx.lineWidth = isMajor ? 1.5 : 1;
+            ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(L + (isMajor ? 26 : (isHalf ? 18 : 11)), y); ctx.stroke();
+            if (isMajor) ctx.fillText(val.toFixed(0), L - 6, y + 4);
+        }
+
+        ctx.strokeStyle = 'rgba(244, 63, 94, 0.65)'; ctx.setLineDash([4, 3]); ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(0, midY); ctx.lineTo(w, midY); ctx.stroke(); ctx.setLineDash([]);
+    }
+
+    function drawCurve() {
+        const canvas = document.getElementById('curve-canvas');
+        const ctx = canvas.getContext('2d');
+        const w = canvas.width, h = canvas.height;
+        ctx.clearRect(0, 0, w, h);
+        const pad = { l: 32, r: 12, t: 12, b: 22 }, pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+
+        ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1;
+        for (let p = 0; p <= 14; p += 2) {
+            const y = pad.t + ph - (p / 14) * ph;
+            ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(w - pad.r, y); ctx.stroke();
+            ctx.fillStyle = '#94a3b8'; ctx.font = '9px JetBrains Mono'; ctx.textAlign = 'right';
+            ctx.fillText(p, pad.l - 5, y + 3);
+        }
+        const maxV = Math.max(30, Math.ceil((state.volAddedThisTrial + 5) / 10) * 10);
+        for (let v = 0; v <= maxV; v += 10) {
+            const x = pad.l + (v / maxV) * pw;
+            ctx.beginPath(); ctx.moveTo(x, pad.t); ctx.lineTo(x, h - pad.b); ctx.stroke();
+            ctx.fillStyle = '#94a3b8'; ctx.textAlign = 'center';
+            ctx.fillText(v, x, h - 7);
+        }
+        if (state.curvePoints.length > 0) {
+            ctx.strokeStyle = '#34d399'; ctx.lineWidth = 2; ctx.beginPath();
+            state.curvePoints.forEach((pt, i) => {
+                const x = pad.l + (pt.v / maxV) * pw, y = pad.t + ph - (pt.ph / 14) * ph;
+                if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+            });
+            ctx.stroke();
+            const last = state.curvePoints[state.curvePoints.length - 1];
+            ctx.fillStyle = '#38bdf8'; ctx.beginPath();
+            ctx.arc(pad.l + (last.v / maxV) * pw, pad.t + ph - (last.ph / 14) * ph, 4, 0, Math.PI * 2);
+            ctx.fill();
+        }
+    }
+
+    // =========================================================================
+    // 9. NOTEBOOK, CALCULATOR (n_a C_a V_a = n_b C_b V_b) & TOASTS
+    // =========================================================================
+    function renderNotebook() {
+        const tbody = document.getElementById('notebook-tbody');
+        if (state.trials.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="4" class="py-3 text-center text-slate-500 font-sans">ยังไม่มีข้อมูลบันทึก</td></tr>';
+            document.getElementById('notebook-avg').textContent = '-- mL';
+            return;
+        }
+        tbody.innerHTML = state.trials.map(t => `
+            <tr class="border-b border-slate-800/80">
+                <td class="py-1 px-1">${t.trial}</td>
+                <td class="py-1 px-1 text-right">${t.start.toFixed(2)}</td>
+                <td class="py-1 px-1 text-right">${t.end.toFixed(2)}</td>
+                <td class="py-1 px-1 text-right text-sky-300 font-semibold">${t.used.toFixed(2)}</td>
+            </tr>
+        `).join('');
+        const avg = state.trials.reduce((s, t) => s + t.used, 0) / state.trials.length;
+        document.getElementById('notebook-avg').textContent = `${avg.toFixed(2)} mL`;
+    }
+
+    function getEffectiveVb() {
+        return state.trials.length > 0
+            ? state.trials.reduce((s, t) => s + t.used, 0) / state.trials.length
+            : state.volAddedThisTrial;
+    }
+
+    function openCalculator() {
+        const acid = ACIDS[state.acidType], base = BASES[state.baseType];
+        const va = state.flaskAcidVol || state.pipetteTargetVol;
+        const vb = getEffectiveVb();
+
+        document.getElementById('calc-stoich-note').textContent = `สมการ: ${getBalancedEquation(state.acidType, state.baseType)} (n_a = ${acid.na}, n_b = ${base.nb})`;
+        document.getElementById('calc-acid-name').textContent = acid.formula;
+        document.getElementById('calc-cb').textContent = `${state.stdBaseConc.toFixed(4)} M (${base.formula})`;
+        document.getElementById('calc-va').textContent = `${va.toFixed(2)} mL`;
+        document.getElementById('calc-vb').textContent = `${vb.toFixed(2)} mL`;
+        document.getElementById('calc-ref-info').textContent = `MW ของ ${acid.formula} = ${acid.mw} g/mol, ความหนาแน่น (ρ) = ${acid.density} g/mL • สูตร n_a C_a V_a = n_b C_b V_b`;
+        document.getElementById('calc-feedback').classList.add('hidden');
+        const m = document.getElementById('calc-modal');
+        m.classList.remove('hidden'); m.classList.add('flex');
+    }
+
+    function checkCalculation(showOnly = false) {
+        const acid = ACIDS[state.acidType], base = BASES[state.baseType];
+        const cb = state.stdBaseConc;
+        const va = state.flaskAcidVol || state.pipetteTargetVol;
+        const vb = getEffectiveVb();
+        const fb = document.getElementById('calc-feedback');
+        fb.classList.remove('hidden');
+
+        if (vb <= 0) {
+            fb.innerHTML = `<div class="text-amber-300">⚠️ ยังไม่มีข้อมูลปริมาตรเบสที่ใช้ (V<sub>b</sub> = 0.00 mL) กรุณาทำการไทเทรทก่อนครับ</div>`;
+            return;
+        }
+        const expM = (base.nb * cb * vb) / (acid.na * va);
+        const expWV = (expM * acid.mw) / 10;
+        const expWW = expWV / acid.density;
+        const trueM = state.trueAcidConc;
+        const trueWV = (trueM * acid.mw) / 10;
+        const trueWW = trueWV / acid.density;
+        const err = Math.abs((expM - trueM) / trueM) * 100;
+
+        let html = '';
+        if (!showOnly) {
+            const uM = parseFloat(document.getElementById('input-molar').value);
+            const uWV = parseFloat(document.getElementById('input-wv').value);
+            const uWW = parseFloat(document.getElementById('input-ww').value);
+            const badge = (v, t) => isNaN(v) ? '<span class="text-slate-400">ไม่ได้กรอก</span>'
+                : (Math.abs(v - t) / t <= 0.03 ? `<span class="text-emerald-400 font-bold">✓ ถูกต้อง (${v})</span>` : `<span class="text-rose-400 font-bold">✗ ยังไม่ตรง (ได้ ${t.toFixed(4)})</span>`);
+            html += `<div class="p-2.5 rounded-lg bg-slate-800/80 border border-slate-700 space-y-1">
+                <div class="font-bold text-white mb-1">ผลการตรวจคำตอบ:</div>
+                <div>• โมลาร์ (M): ${badge(uM, expM)}</div>
+                <div>• % w/v: ${badge(uWV, expWV)}</div>
+                <div>• % w/w: ${badge(uWW, expWW)}</div>
+            </div>`;
+        }
+        html += `<div class="space-y-1.5 text-slate-200">
+            <div class="font-bold text-sky-300">📖 วิธีคำนวณทีละขั้นตอน:</div>
+            <div>1) C<sub>a</sub> = (n<sub>b</sub> × C<sub>b</sub> × V<sub>b</sub>) / (n<sub>a</sub> × V<sub>a</sub>) = (${base.nb} × ${cb.toFixed(4)} × ${vb.toFixed(2)}) / (${acid.na} × ${va.toFixed(2)}) = <b class="font-mono-num text-emerald-300">${expM.toFixed(4)} M</b></div>
+            <div>2) % w/v = (M × MW) / 10 = (${expM.toFixed(4)} × ${acid.mw}) / 10 = <b class="font-mono-num text-emerald-300">${expWV.toFixed(3)} % w/v</b></div>
+            <div>3) % w/w = (% w/v) / ρ = ${expWV.toFixed(3)} / ${acid.density} = <b class="font-mono-num text-emerald-300">${expWW.toFixed(3)} % w/w</b></div>
+        </div>
+        <div class="pt-2 border-t border-slate-700 flex flex-wrap justify-between gap-2 text-xs">
+            <div>ความเข้มข้นจริง: <b class="font-mono-num text-amber-300">${trueM.toFixed(4)} M</b> (${trueWV.toFixed(3)}% w/v, ${trueWW.toFixed(3)}% w/w)</div>
+            <div>ความคลาดเคลื่อน (% Error): <b class="font-mono-num ${err < 2 ? 'text-emerald-400' : (err < 5 ? 'text-amber-300' : 'text-rose-400')}">${err.toFixed(2)}%</b></div>
+        </div>`;
+        fb.innerHTML = html;
+    }
+
+    function showToast(msg, type = 'info') {
+        const c = document.getElementById('toast-container');
+        const el = document.createElement('div');
+        const map = {
+            info: 'border-sky-400/50 text-sky-100 bg-slate-900/92',
+            success: 'border-emerald-400/60 text-emerald-100 bg-emerald-950/92',
+            warn: 'border-amber-400/60 text-amber-100 bg-amber-950/92'
+        };
+        el.className = `px-4 py-2 rounded-xl border text-xs font-medium shadow-xl backdrop-blur-md transition-all duration-300 ${map[type] || map.info}`;
+        el.textContent = msg;
+        c.appendChild(el);
+        setTimeout(() => { el.style.opacity = '0'; el.style.transform = 'translateY(-8px)'; setTimeout(() => el.remove(), 300); }, 3000);
+    }
+
+    function resetTablePositions() {
+        grabbables.forEach(g => {
+            g.position.copy(g.userData.defaultPos);
+            g.rotation.set(0, 0, 0);
+        });
+        state.flaskOnStand = false;
+        updateMissionText();
+        showToast('จัดวางอุปกรณ์ทั้งหมดบนโต๊ะแล็บให้เป็นระเบียบแล้ว', 'info');
+    }
+
+    function randomizeUnknown() {
+        const a = ACIDS[state.acidType];
+        state.trueAcidConc = Math.round((a.minConc + Math.random() * (a.maxConc - a.minConc)) * 1000) / 1000;
+        resetTrial(true);
+        state.trials = [];
+        renderNotebook();
+        updateDynamicLabels();
+        showToast(`สุ่มโจทย์ใหม่แล้ว: ${a.name} (${a.formula})`, 'info');
+    }
+
+    function resetTrial(silent = false) {
+        setStopcock('off');
+        state.flaskAcidVol = 0;
+        state.flaskWaterVol = 0;
+        state.flaskIndicator = null;
+        state.volAddedThisTrial = 0;
+        state.localFlash = 0;
+        state.trialStartReading = state.buretteReading;
+        state.curvePoints = [];
+        document.getElementById('live-ph-badge').textContent = 'pH: --';
+        updateAllVisuals();
+        drawCurve();
+        updateMissionText();
+        if (!silent) showToast('ล้างขวดรูปชมพู่แล้ว พร้อมปิเปตต์กรดตัวอย่างรอบใหม่', 'info');
+    }
+
+    // =========================================================================
+    // 10. ANIMATION LOOP & UI BINDINGS
+    // =========================================================================
+    let lastTime = 0, dropAccum = 0;
+
+    function animate(time = 0) {
+        requestAnimationFrame(animate);
+        const dt = Math.min(0.05, (time - lastTime) / 1000);
+        lastTime = time;
+
+        if (camLerp.active) {
+            camera.position.lerp(camLerp.targetPos, 0.08);
+            controls.target.lerp(camLerp.targetLook, 0.08);
+            if (camera.position.distanceTo(camLerp.targetPos) < 0.05) camLerp.active = false;
+        }
+        controls.update();
+
+        // Held object smooth follow & pour tilt
+        if (drag.active && drag.obj) {
+            drag.obj.position.lerp(drag.targetPos, 0.25);
+            shadowRing.position.set(drag.obj.position.x, 0.015, drag.obj.position.z);
+            const targetTilt = drag.activeZone ? (drag.activeZone.tiltZ || 0) : 0;
+            drag.obj.rotation.z += (targetTilt - drag.obj.rotation.z) * 0.16;
+        }
+
+        // Pulse rings
+        targetRings.forEach((r, idx) => {
+            const s = 1 + Math.sin(time * 0.006 + idx) * 0.12;
+            r.scale.set(s, s, 1);
+        });
+        if (hoverRing.visible) {
+            const s = 1 + Math.sin(time * 0.008) * 0.06;
+            hoverRing.scale.set(s, s, 1);
+        }
+
+        // Continuous titration flow + 3D stream/droplets
+        if (state.stopcockMode === 'slow' || state.stopcockMode === 'fast') {
+            const rate = state.stopcockMode === 'slow' ? 0.35 : 1.65;
+            addTitrant(rate * dt);
+            dropAccum += dt;
+            if (state.stopcockMode === 'fast' && dropAccum >= 0.09) {
+                dropAccum = 0;
+                spawnCurvedStream(new THREE.Vector3(3.8, 1.56, 0), new THREE.Vector3(3.8, 0.42, 0), BASES[state.baseType].color, 0.14, 0.016);
+            } else if (state.stopcockMode === 'slow' && dropAccum >= 0.20) {
+                dropAccum = 0;
+                spawnParticles(new THREE.Vector3(3.8, 1.56, 0), BASES[state.baseType].color, 1, false);
+            }
+        }
+
+        // Update curved streams
+        for (let i = activeStreams.length - 1; i >= 0; i--) {
+            const s = activeStreams[i];
+            s.life -= dt;
+            s.mesh.material.opacity = Math.max(0, (s.life / s.maxLife) * 0.8);
+            if (s.life <= 0) {
+                scene.remove(s.mesh);
+                s.mesh.geometry.dispose();
+                s.mesh.material.dispose();
+                activeStreams.splice(i, 1);
+            }
+        }
+
+        // Update ripples
+        for (let i = ripples.length - 1; i >= 0; i--) {
+            const r = ripples[i];
+            r.life -= dt;
+            const prog = 1 - r.life / r.maxLife;
+            const sc = 1 + prog * 3.8;
+            r.mesh.scale.set(sc, sc, 1);
+            r.mesh.material.opacity = Math.max(0, (1 - prog) * 0.8);
+            if (r.life <= 0) {
+                scene.remove(r.mesh);
+                r.mesh.geometry.dispose();
+                r.mesh.material.dispose();
+                ripples.splice(i, 1);
+            }
+        }
+
+        // Update droplets
+        for (let i = droplets.length - 1; i >= 0; i--) {
+            const d = droplets[i];
+            d.userData.vy -= 9.8 * dt * 0.045;
+            d.position.x += d.userData.vx;
+            d.position.y += d.userData.vy;
+            d.position.z += d.userData.vz;
+            if (d.position.y <= d.userData.floorY) {
+                if (d.userData.vx === 0) spawnRipple(new THREE.Vector3(d.position.x, d.userData.floorY, d.position.z), d.material.color.getHex());
+                scene.remove(d);
+                droplets.splice(i, 1);
+            }
+        }
+
+        // Local flash & swirl
+        if (state.localFlash > 0) {
+            state.localFlash = Math.max(0, state.localFlash - dt * (state.swirlTimer > 0 ? 1.8 : 0.35));
+            labRefs.flaskFlash.material.opacity = state.localFlash;
+        } else {
+            labRefs.flaskFlash.material.opacity = 0;
+        }
+
+        if (state.swirlTimer > 0 && state.flaskOnStand && (!drag.active || drag.obj !== labRefs.flask)) {
+            state.swirlTimer = Math.max(0, state.swirlTimer - dt * 1.6);
+            const ang = state.swirlTimer * Math.PI * 6;
+            const rad = 0.06 * state.swirlTimer;
+            labRefs.flask.position.x = 3.8 + Math.cos(ang) * rad;
+            labRefs.flask.position.z = Math.sin(ang) * rad;
+        } else if (state.flaskOnStand && (!drag.active || drag.obj !== labRefs.flask)) {
+            labRefs.flask.position.x = 3.8;
+            labRefs.flask.position.z = 0.0;
+        }
+
+        renderer.render(scene, camera);
+    }
+
+    function onWindowResize() {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+    }
+
+    function bindUI() {
+        // Camera buttons
+        document.querySelectorAll('.cam-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const v = CAMERA_VIEWS[btn.dataset.cam];
+                if (!v) return;
+                camLerp.targetPos.copy(v.pos); camLerp.targetLook.copy(v.target); camLerp.active = true;
+                document.querySelectorAll('.cam-btn').forEach(b => {
+                    const act = b === btn;
+                    b.className = act ? 'cam-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-sky-500/30 text-sky-200 border border-sky-400/50 whitespace-nowrap' : 'cam-btn px-2.5 py-1 rounded-lg text-xs font-medium text-slate-300 hover:bg-slate-700/70 whitespace-nowrap';
+                });
+            });
+        });
+
+        document.getElementById('btn-reset-table').addEventListener('click', resetTablePositions);
+
+        // Chemical selectors
+        document.getElementById('base-type-select').addEventListener('change', e => {
+            state.baseType = e.target.value;
+            state.baseBeakerVol = 0;
+            state.buretteFilled = false;
+            setStopcock('off');
+            updateDynamicLabels();
+            updateAllVisuals();
+            drawMeniscus();
+            updateMissionText();
+            showToast(`เปลี่ยนเบสมาตรฐานเป็น ${BASES[state.baseType].name} (${BASES[state.baseType].formula})`, 'info');
+        });
+
+        document.querySelectorAll('.conc-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                state.stdBaseConc = parseFloat(btn.dataset.conc);
+                document.querySelectorAll('.conc-btn').forEach(b => {
+                    const act = b === btn;
+                    b.className = act ? 'conc-btn px-1.5 py-0.5 rounded bg-sky-500 text-white font-mono-num text-[10px] font-bold border border-sky-400' : 'conc-btn px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-mono-num text-[10px] border border-slate-600';
+                });
+                updateDynamicLabels();
+                showToast(`ตั้งความเข้มข้นเบสมาตรฐานเป็น ${state.stdBaseConc.toFixed(2)} M`, 'info');
+            });
+        });
+
+        document.getElementById('acid-type-select').addEventListener('change', e => {
+            state.acidType = e.target.value;
+            state.acidBeakerVol = 0;
+            randomizeUnknown();
+        });
+        document.getElementById('btn-new-unknown').addEventListener('click', randomizeUnknown);
+
+        // Quick-Action Shortcuts
+        document.getElementById('qa-pour-base').addEventListener('click', () => executeZoneAction({ id: 'pour_base_beaker' }, labRefs.baseStock));
+        document.getElementById('qa-fill-burette').addEventListener('click', () => {
+            if (state.baseBeakerVol < 20) state.baseBeakerVol = 60;
+            executeZoneAction({ id: 'fill_burette' }, labRefs.baseBeaker);
+        });
+        document.getElementById('qa-pour-acid').addEventListener('click', () => executeZoneAction({ id: 'pour_acid_beaker' }, labRefs.acidStock));
+        document.getElementById('qa-pipette-acid').addEventListener('click', () => {
+            if (state.acidBeakerVol < state.pipetteTargetVol) state.acidBeakerVol = 60;
+            state.acidBeakerVol -= state.pipetteTargetVol;
+            state.pipetteLiquidVol = state.pipetteTargetVol;
+            executeZoneAction({ id: 'dispense_acid' }, labRefs.pipette);
+        });
+        document.getElementById('qa-add-ind').addEventListener('click', () => {
+            executeZoneAction({ id: 'drop_indicator' }, { userData: { id: 'ind_phenolphthalein' } });
+        });
+        document.getElementById('qa-place-flask').addEventListener('click', () => executeZoneAction({ id: 'snap_stand' }, labRefs.flask));
+        document.getElementById('btn-empty-beakers').addEventListener('click', () => {
+            state.baseBeakerVol = 0; state.acidBeakerVol = 0;
+            updateAllVisuals(); updateMissionText();
+            showToast('เททิ้งและล้างบีกเกอร์เบสและบีกเกอร์กรดเรียบร้อย', 'info');
+        });
+
+        // Collapsible left sidebar
+        let leftOpen = true;
+        document.getElementById('btn-toggle-left').addEventListener('click', e => {
+            leftOpen = !leftOpen;
+            document.getElementById('left-sidebar').classList.toggle('panel-collapsed', !leftOpen);
+            e.target.textContent = leftOpen ? '◀ ซ่อนแผงซ้าย' : '▶ แสดงแผงซ้าย';
+        });
+
+        // Bottom controls
+        document.getElementById('btn-pip-10').addEventListener('click', () => {
+            state.pipetteTargetVol = 10.00;
+            document.getElementById('btn-pip-10').className = 'px-2 py-1 rounded-lg bg-sky-500 text-white font-mono-num text-[11px] font-semibold';
+            document.getElementById('btn-pip-25').className = 'px-2 py-1 rounded-lg text-slate-300 hover:bg-slate-800 font-mono-num text-[11px]';
+        });
+        document.getElementById('btn-pip-25').addEventListener('click', () => {
+            state.pipetteTargetVol = 25.00;
+            document.getElementById('btn-pip-25').className = 'px-2 py-1 rounded-lg bg-sky-500 text-white font-mono-num text-[11px] font-semibold';
+            document.getElementById('btn-pip-10').className = 'px-2 py-1 rounded-lg text-slate-300 hover:bg-slate-800 font-mono-num text-[11px]';
+        });
+
+        document.getElementById('btn-stop-off').addEventListener('click', () => setStopcock('off'));
+        document.getElementById('btn-stop-slow').addEventListener('click', () => setStopcock('slow'));
+        document.getElementById('btn-stop-fast').addEventListener('click', () => setStopcock('fast'));
+        document.getElementById('btn-drop-one').addEventListener('click', () => {
+            if (!state.buretteFilled || !state.flaskOnStand || state.flaskAcidVol <= 0) {
+                showToast('กรุณาเติมบิวเรตต์และวางขวดรูปชมพู่ที่มีกรดใต้ก๊อกก่อน', 'warn'); return;
+            }
+            addTitrant(0.05);
+            spawnParticles(new THREE.Vector3(3.8, 1.56, 0), BASES[state.baseType].color, 1, false);
+        });
+        document.getElementById('btn-swirl').addEventListener('click', () => { state.swirlTimer = 1.0; });
+
+        // Curve & Notebook
+        document.getElementById('btn-toggle-curve').addEventListener('click', () => { document.getElementById('curve-panel').classList.toggle('hidden'); drawCurve(); });
+        document.getElementById('btn-close-curve').addEventListener('click', () => document.getElementById('curve-panel').classList.add('hidden'));
+        document.getElementById('btn-toggle-notebook').addEventListener('click', () => document.getElementById('notebook-panel').classList.toggle('hidden'));
+        document.getElementById('btn-close-notebook').addEventListener('click', () => document.getElementById('notebook-panel').classList.add('hidden'));
+
+        document.getElementById('btn-record-trial').addEventListener('click', () => {
+            if (state.volAddedThisTrial <= 0) { showToast('ยังไม่ได้หยดเบสในรอบนี้', 'warn'); return; }
+            setStopcock('off');
+            state.trials.push({ trial: state.trials.length + 1, start: state.trialStartReading, end: state.buretteReading, used: state.volAddedThisTrial });
+            renderNotebook();
+            showToast(`บันทึกผลการทดลองครั้งที่ ${state.trials.length} เรียบร้อย (${state.volAddedThisTrial.toFixed(2)} mL)`, 'success');
+        });
+        document.getElementById('btn-rinse-flask').addEventListener('click', () => resetTrial(false));
+
+        // Calculator
+        const cm = document.getElementById('calc-modal');
+        document.getElementById('btn-open-calc').addEventListener('click', openCalculator);
+        document.getElementById('btn-close-calc').addEventListener('click', () => { cm.classList.add('hidden'); cm.classList.remove('flex'); });
+        document.getElementById('btn-check-answer').addEventListener('click', () => checkCalculation(false));
+        document.getElementById('btn-show-solution').addEventListener('click', () => checkCalculation(true));
+    }
+
+    window.onload = function() {
+        try {
+            initThree();
+            bindUI();
+            randomizeUnknown();
+            updateAllVisuals();
+            updateMissionText();
+            drawMeniscus();
+            drawCurve();
+            animate();
+        } catch (err) {
+            console.error('Initialization error:', err);
+        }
+    };
+    </script>
+</body>
+</html>
